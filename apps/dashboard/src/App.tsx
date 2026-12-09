@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { VehicleSimulator } from "@cluster/vehicle-core";
 import { MANEUVER_GLYPHS, NavigationSimulator } from "@cluster/navigation";
 import { ASSISTANT_NAME, handleLocalIntent, type AssistantResponse } from "@cluster/ai-assistant";
+import Nova3D from "./components/Nova3D";
 import {
   WARNING_LABELS,
   type AssistantMessage,
@@ -464,7 +465,7 @@ export default function App() {
                 </span>
               </button>
               <button className="foot-card nova-foot" onClick={() => setScreen("assistant")}>
-                <AssistantAvatar mood={mood} size={44} />
+                <span className="nova-orb-icon" aria-hidden>✦</span>
                 <span className="foot-text">
                   <strong>{ASSISTANT_NAME} · {mood}</strong>
                   <small>Tap to talk</small>
@@ -611,7 +612,12 @@ export default function App() {
         {screen === "assistant" && (
           <section className="screen assistant-screen">
             <div className="assistant-head">
-              <AssistantAvatar mood={mood} size={104} />
+              <Nova3D
+                mood={mood}
+                accent={effectiveAccent}
+                size={150}
+                fallback={<AssistantAvatar mood={mood} size={104} />}
+              />
               <div>
                 <h2>{ASSISTANT_NAME}</h2>
                 <p className="nav-sub">Vehicle companion · status: {mood} · data: {effective.dataSource}</p>
@@ -807,7 +813,12 @@ export default function App() {
               onClick={() => setScreen("assistant")}
               aria-label={`Talk to ${ASSISTANT_NAME}`}
             >
-              <AssistantAvatar mood={mood} size={62} />
+              <Nova3D
+                mood={mood}
+                accent={effectiveAccent}
+                size={84}
+                fallback={<AssistantAvatar mood={mood} size={62} />}
+              />
             </button>
             <div className="nova-float-label">
               <strong>{ASSISTANT_NAME}</strong>
