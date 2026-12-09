@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "types": [],
+    "paths": {
+      "@cluster/shared": ["./packages/shared/src/index.ts"],
+      "@cluster/ble-protocol": ["./packages/ble-protocol/src/index.ts"],
+      "@cluster/vehicle-core": ["./packages/vehicle-core/src/index.ts"],
+      "@cluster/navigation": ["./packages/navigation/src/index.ts"],
+      "@cluster/ai-assistant": ["./packages/ai-assistant/src/index.ts"]
+    }
+  }
+}

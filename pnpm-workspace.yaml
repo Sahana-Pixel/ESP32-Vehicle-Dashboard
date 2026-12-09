@@ -1,0 +1,9 @@
+# PNPM workspace. apps/mobile (Expo) is intentionally excluded from the
+# workspace install: Expo fetches its own native toolchain and is installed
+# standalone with npm inside apps/mobile (see apps/mobile/README.md).
+# This avoids two lockfiles fighting over the Expo tree.
+packages:
+  - "packages/*"
+  - "apps/dashboard"
+  - "apps/simulator"
+  - "apps/backend"

@@ -1,0 +1,21 @@
+{
+  "name": "automotive-smart-cluster",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI-powered smart automotive instrument cluster & infotainment system (Visteon student project)",
+  "packageManager": "pnpm@10.30.3",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:dashboard": "pnpm --filter @cluster/dashboard run dev",
+    "dev:simulator": "pnpm --filter @cluster/simulator run dev",
+    "dev:backend": "pnpm --filter @cluster/backend run dev",
+    "dev:mobile": "npm --prefix apps/mobile run start",
+    "typecheck": "pnpm --filter @cluster/shared --filter @cluster/ble-protocol --filter @cluster/vehicle-core --filter @cluster/navigation --filter @cluster/ai-assistant --filter @cluster/dashboard --filter @cluster/simulator --filter @cluster/backend run typecheck",
+    "lint": "pnpm run typecheck",
+    "commit:paripoorna": "node scripts/trigger-deploy.mjs paripoorna",
+    "commit:sahana": "node scripts/trigger-deploy.mjs sahana",
+    "build:note": "Owner-run production builds only (see README). No root build script by project policy."
+  },
+  "devDependencies": { "typescript": "^5.8.3" }
+}
