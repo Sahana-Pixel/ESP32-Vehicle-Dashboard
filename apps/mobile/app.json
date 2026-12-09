@@ -1,0 +1,19 @@
+{
+  "expo": {
+    "name": "Smart Cluster Companion",
+    "slug": "smart-cluster-companion",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "smartcluster",
+    "platforms": ["android"],
+    "android": {
+      "package": "com.smartcluster.companion",
+      "permissions": [
+        "BLUETOOTH_SCAN",
+        "BLUETOOTH_CONNECT",
+        "ACCESS_FINE_LOCATION"
+      ]
+    },
+    "plugins": []
+  }
+}
