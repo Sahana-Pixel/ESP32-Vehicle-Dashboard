@@ -1,0 +1,27 @@
+{
+  "name": "@cluster/dashboard",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5173 --host",
+    "typecheck": "tsc --noEmit",
+    "lint": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@cluster/ai-assistant": "workspace:*",
+    "@cluster/ble-protocol": "workspace:*",
+    "@cluster/navigation": "workspace:*",
+    "@cluster/shared": "workspace:*",
+    "@cluster/vehicle-core": "workspace:*",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@vitejs/plugin-react": "^4.4.1",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5"
+  }
+}
