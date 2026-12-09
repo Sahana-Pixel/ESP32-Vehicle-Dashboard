@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { VehicleSimulator } from "@cluster/vehicle-core";
 import { MANEUVER_GLYPHS, NavigationSimulator } from "@cluster/navigation";
 import { ASSISTANT_NAME, handleLocalIntent, type AssistantResponse } from "@cluster/ai-assistant";
-import Nova3D from "./components/Nova3D";
+import Nova3D, { type NovaMood } from "./components/Nova3D";
+import Icon from "./components/Icons";
 import {
   WARNING_LABELS,
   type AssistantMessage,
@@ -31,6 +32,10 @@ interface ThemePreset {
 
 const THEMES: ThemePreset[] = [
   {
+    id: "nova", name: "Nova Night", mode: "dark", accent: "#3ec9ff",
+    vars: { "--bg": "#050818", "--panel": "#0b1237", "--panel-2": "#141d52", "--line": "#27388a", "--ink": "#f2f5ff", "--muted": "#9aa8de" },
+  },
+  {
     id: "midnight", name: "Midnight Onyx", mode: "dark", accent: "#f2b33d",
     vars: { "--bg": "#07090c", "--panel": "#0d1116", "--panel-2": "#12181f", "--line": "#222b33", "--ink": "#eef3f6", "--muted": "#93a3ad" },
   },
@@ -52,17 +57,21 @@ const THEMES: ThemePreset[] = [
   },
 ];
 
-const ACCENT_SWATCHES = ["#f2b33d", "#43d6b5", "#38bdf8", "#e5533d", "#a3e635", "#fb7185"];
+const ACCENT_SWATCHES = ["#3ec9ff", "#a78bfa", "#f2b33d", "#43d6b5", "#38bdf8", "#e5533d", "#a3e635", "#fb7185"];
 
 const NAV_ITEMS: { id: Screen; label: string; icon: string }[] = [
-  { id: "cluster", label: "Cluster", icon: "◉" },
-  { id: "navigation", label: "Navigate", icon: "➤" },
-  { id: "media", label: "Media", icon: "♪" },
-  { id: "vehicle", label: "Vehicle", icon: "▣" },
-  { id: "assistant", label: ASSISTANT_NAME, icon: "✦" },
-  { id: "bluetooth", label: "Bluetooth", icon: "ᛒ" },
-  { id: "settings", label: "Settings", icon: "⚙" },
+  { id: "cluster", label: "Home", icon: "home" },
+  { id: "navigation", label: "Navigate", icon: "nav" },
+  { id: "media", label: "Music", icon: "music" },
+  { id: "bluetooth", label: "Phone", icon: "phone" },
+  { id: "vehicle", label: "Vehicle", icon: "vehicle" },
+  { id: "assistant", label: ASSISTANT_NAME, icon: "nova" },
+  { id: "settings", label: "Settings", icon: "settings" },
 ];
+
+// Demo weather until a weather source is wired (shown with a "demo" tag).
+const DEMO_WEATHER = { tempC: 24, label: "Partly Cloudy" };
+const TRACK_LEN = 212;
 
 interface SimMessage {
   speedTargetKmh?: number;
@@ -73,62 +82,6 @@ interface SimMessage {
   bleDisconnected?: boolean;
   advanceNavigation?: boolean;
   resetNavigation?: boolean;
-}
-
-function SpeedGauge({ speed, unavailable }: { speed: number; unavailable: boolean }) {
-  const pct = Math.min(100, (speed / 200) * 100);
-  return (
-    <div className="gauge-wrap">
-      <svg viewBox="0 0 220 128" className="gauge" aria-label={`Speed ${speed} kilometres per hour`}>
-        <path d="M14 118 A96 96 0 0 1 206 118" fill="none" stroke="#232b31" strokeWidth="14" strokeLinecap="round" />
-        <path
-          d="M14 118 A96 96 0 0 1 206 118"
-          fill="none"
-          stroke={pct > 70 ? "#e5533d" : "#f2b33d"}
-          strokeWidth="14"
-          strokeLinecap="round"
-          pathLength={100}
-          strokeDasharray={`${pct} 100`}
-          style={{ transition: "stroke-dasharray 0.35s ease-out" }}
-        />
-        {[0, 50, 100, 150, 200].map((tick, i) => {
-          const angle = Math.PI - (i / 4) * Math.PI;
-          const x = 110 + 78 * Math.cos(angle);
-          const y = 118 - 78 * Math.sin(angle);
-          return (
-            <text key={tick} x={x} y={y} className="gauge-tick" textAnchor="middle">
-              {tick}
-            </text>
-          );
-        })}
-      </svg>
-      <div className="gauge-reading">
-        <span className="gauge-value">{unavailable ? "—" : speed}</span>
-        <span className="gauge-unit">km/h</span>
-      </div>
-    </div>
-  );
-}
-
-function LevelBar({ label, percent, unit }: { label: string; percent: number | null; unit: string }) {
-  const filled = percent === null ? 0 : Math.round(percent / 10);
-  const low = percent !== null && percent <= 20;
-  return (
-    <div className="level">
-      <div className="level-head">
-        <span>{label}</span>
-        <strong>
-          {percent === null ? "—" : `${percent}${unit}`}
-          {low && <em className="low-tag">LOW</em>}
-        </strong>
-      </div>
-      <div className="segments" aria-hidden>
-        {Array.from({ length: 10 }, (_, i) => (
-          <span key={i} className={i < filled ? (low ? "seg on low" : "seg on") : "seg"} />
-        ))}
-      </div>
-    </div>
-  );
 }
 
 /** Nova — the in-car companion character. Pure SVG/CSS, state-driven. */
@@ -190,11 +143,19 @@ export default function App() {
     () => localStorage.getItem("backendUrl") || import.meta.env.VITE_BACKEND_URL || "http://localhost:8080",
   );
   const [backendState, setBackendState] = useState<"unknown" | "online" | "offline">("unknown");
-  const [themeId, setThemeId] = useState(() => localStorage.getItem("clusterTheme") || "midnight");
+  const [themeId, setThemeId] = useState(() => localStorage.getItem("clusterTheme") || "nova");
   const theme = THEMES.find((t) => t.id === themeId) ?? THEMES[0];
   const [accent, setAccent] = useState(() => localStorage.getItem("clusterAccent") || "");
   const effectiveAccent = accent || theme.accent;
   const [autoNavView, setAutoNavView] = useState(() => localStorage.getItem("clusterAutoNav") !== "0");
+  const [trackPos, setTrackPos] = useState(0);
+  const [fav, setFav] = useState(false);
+  useEffect(() => { setTrackPos(0); }, [trackIdx]);
+  useEffect(() => {
+    if (!info.isPlaying) return;
+    const id = window.setInterval(() => setTrackPos((p) => (p + 1) % TRACK_LEN), 1000);
+    return () => window.clearInterval(id);
+  }, [info.isPlaying]);
   const [mapDest, setMapDest] = useState("Visteon Regional Office, Goa");
   const [mapDraft, setMapDraft] = useState(mapDest);
 
@@ -265,6 +226,7 @@ export default function App() {
   }, [navigation.status, autoNavView]);
 
   // Floating Nova: peeks in on warnings, hides when idle, tappable.
+  const novaDownX = useRef(0);
   const [novaVisible, setNovaVisible] = useState(true);
   useEffect(() => {
     if (screen === "assistant" || effective.warnings.length > 0) { setNovaVisible(true); return; }
@@ -274,6 +236,31 @@ export default function App() {
 
   const unavailable = dataMode === "unavailable";
   const clock = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const bigClock = now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const bigDate = now.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+  const hourNow = now.getHours();
+  const greeting = hourNow < 12 ? "Good morning!" : hourNow < 17 ? "Good afternoon!" : "Good evening!";
+  const greetingSub = effective.warnings.length > 0
+    ? "There's a warning to check — tap Vehicle."
+    : effective.fuelPercent !== null && effective.fuelPercent <= 20
+      ? "Fuel is low — let's plan a stop."
+      : info.isPlaying
+        ? "Music's on — enjoy the drive."
+        : "Let's hit the road!";
+  const rangeKm = effective.fuelPercent === null ? null : Math.round(effective.fuelPercent * 6.2);
+  const fmtDur = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  // Nova's on-stage mood: assistant state wins, otherwise vehicle context
+  // (concerned on low fuel/battery, resting when ignition is off,
+  // navigating while a route is active).
+  const sceneMood: NovaMood = mood !== "idle"
+    ? mood
+    : effective.warnings.some((w) => w === "low-fuel" || w === "low-battery")
+      ? "concerned"
+      : !effective.ignitionOn
+        ? "resting"
+        : navigation.status === "active"
+          ? "navigating"
+          : "idle";
 
   const [pendingReply, setPendingReply] = useState<{ contact: string; message: string } | null>(null);
 
@@ -391,9 +378,8 @@ export default function App() {
       } as CSSProperties}
     >
       <aside className="rail" aria-label="Cluster screens">
-        <div className="brand">
-          <span className="brand-mark">◈</span>
-          <span className="brand-name">CLUSTER</span>
+        <div className="brand" aria-hidden>
+          <Icon name="car" size={34} stroke={1.6} />
         </div>
         {NAV_ITEMS.map((item) => (
           <button
@@ -402,80 +388,204 @@ export default function App() {
             onClick={() => setScreen(item.id)}
             aria-pressed={screen === item.id}
           >
-            <span className="rail-icon">{item.icon}</span>
+            <Icon name={item.icon} size={24} />
             <span>{item.label}</span>
-            {item.id === "assistant" && warnings.length > 0 && <span className="rail-dot" />}
+            {item.id === "vehicle" && warnings.length > 0 && <span className="rail-dot" />}
           </button>
         ))}
-        <div className="rail-foot">
-          <span className={`status-pill ${effective.bleConnected ? "ok" : "bad"}`}>
-            BLE {effective.bleConnected ? "connected" : "offline"}
-          </span>
-          <span className="rail-mode">{effective.dataSource}</span>
-        </div>
       </aside>
 
-      <main className="stage">
-        {screen === "cluster" && (
-          <section className="screen cluster-screen">
-            <header className="cluster-head">
-              <div className="clock">{clock}</div>
-              <div className="head-warnings">
-                {warnings.map((w) => (
-                  <span key={w} className="warn-chip">▲ {WARNING_LABELS[w]}</span>
-                ))}
-              </div>
-              <div className="head-right">
-                <span className="gear">{unavailable ? "—" : effective.gear}</span>
-                <span className="odo">{unavailable ? "—" : `${effective.odometerKm.toFixed(1)} km`}</span>
-              </div>
-            </header>
+      <div className="main-col">
+        <header className="topbar">
+          <span className="tagline">Drive Smart <i aria-hidden>•</i> Stay Ahead</span>
+          <div className="head-warnings">
+            {warnings.map((w) => (
+              <span key={w} className="warn-chip">▲ {WARNING_LABELS[w]}</span>
+            ))}
+          </div>
+          <div className="top-status">
+            <span className={`ts-icon ${effective.bleConnected ? "on" : "off"}`} title={effective.bleConnected ? "BLE connected" : "BLE offline"}>
+              <Icon name="bluetooth" size={20} />
+            </span>
+            <span className={`ts-icon ${backendState === "online" ? "on" : "off"}`} title={`Backend ${backendState}`}>
+              <Icon name="wifi" size={20} />
+            </span>
+            <span className="ts-icon on" title={`Data: ${effective.dataSource}`}>
+              <Icon name="signal" size={20} />
+            </span>
+            <span className="ts-temp" title="Demo weather">{DEMO_WEATHER.tempC}°C</span>
+            <span className="ts-clock">{clock}</span>
+          </div>
+        </header>
 
-            <div className="cluster-grid">
-              <div className="gauge-cell">
-                <SpeedGauge speed={effective.speedKmh} unavailable={unavailable} />
-                <div className="gauge-caption">{effective.ignitionOn ? "IGNITION ON" : "IGNITION OFF"}</div>
-              </div>
-              <div className="levels-cell">
-                <LevelBar label="FUEL" percent={unavailable ? null : effective.fuelPercent} unit="%" />
-                <LevelBar label="BATTERY" percent={unavailable ? null : effective.batteryPercent} unit="%" />
-                <div className="mini-stats">
-                  <span>Voltage <strong>{effective.batteryVoltage === null ? "—" : `${effective.batteryVoltage.toFixed(1)} V`}</strong></span>
-                  <span>Source <strong>{effective.dataSource}</strong></span>
+        <main className="stage">
+          {screen === "cluster" && (
+            <section className="screen home">
+              <div className="hero">
+                <svg className="hero-bg" viewBox="0 0 450 350" preserveAspectRatio="xMidYMax slice" aria-hidden>
+                  <defs>
+                    <radialGradient id="planet" cx="30%" cy="35%" r="75%">
+                      <stop offset="0" stopColor="var(--amber)" stopOpacity="0.05" />
+                      <stop offset="0.7" stopColor="#6d4bd8" stopOpacity="0.14" />
+                      <stop offset="1" stopColor="var(--amber)" stopOpacity="0.55" />
+                    </radialGradient>
+                    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0" stopColor="#0a1442" />
+                      <stop offset="1" stopColor="#120a36" />
+                    </linearGradient>
+                    <linearGradient id="ridge" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0" stopColor="#1a2a6e" />
+                      <stop offset="1" stopColor="#0a1238" />
+                    </linearGradient>
+                  </defs>
+                  <circle cx="395" cy="130" r="130" fill="url(#planet)" />
+                  <circle cx="395" cy="130" r="130" fill="none" stroke="var(--amber)" strokeOpacity="0.35" strokeWidth="1.5" />
+                  {[[40, 30], [90, 70], [150, 22], [210, 48], [262, 20], [318, 56], [120, 110], [30, 140], [230, 100], [350, 18]].map(([x, y], i) => (
+                    <circle key={i} cx={x} cy={y} r={i % 3 === 0 ? 1.6 : 1} fill="#cfe0ff" className="star" style={{ animationDelay: `${i * 0.37}s` }} />
+                  ))}
+                  <path d="M0 232 L52 188 L96 214 L158 160 L214 208 L262 176 L318 214 L372 184 L450 226 L450 350 L0 350 Z" fill="url(#ridge)" opacity="0.9" />
+                  <path d="M0 246 L70 222 L140 242 L220 214 L300 244 L380 222 L450 244 L450 350 L0 350 Z" fill="#0b1240" opacity="0.95" />
+                  <rect x="0" y="238" width="450" height="112" fill="url(#ground)" />
+                  <rect x="0" y="238" width="450" height="2" fill="var(--amber)" opacity="0.5" />
+                  <g stroke="var(--amber)" strokeOpacity="0.22" strokeWidth="1">
+                    {[-200, -120, -50, 20, 90, 160, 230, 300, 370, 450, 530, 650].map((x, i) => (
+                      <line key={i} x1={225 + (x - 225) * 0.12} y1="240" x2={x} y2="350" />
+                    ))}
+                    {[256, 276, 300, 330].map((y) => (
+                      <line key={y} x1="0" y1={y} x2="450" y2={y} strokeOpacity="0.12" />
+                    ))}
+                  </g>
+                </svg>
+
+                <div className="hero-clock">
+                  <div className="big-clock">
+                    {bigClock.replace(/\s?[AP]M$/i, "")}
+                    {/[AP]M$/i.test(bigClock) && <small>{bigClock.slice(-2).toUpperCase()}</small>}
+                  </div>
+                  <div className="big-date">{bigDate}</div>
                 </div>
+
+                <div className="speed-chip" aria-label={`Speed ${effective.speedKmh} kilometres per hour`}>
+                  <strong>{unavailable ? "—" : effective.speedKmh}</strong>
+                  <span>km/h</span>
+                  <em>{unavailable ? "—" : effective.gear}</em>
+                </div>
+
+                <div
+                  className="nova-hero"
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Talk to ${ASSISTANT_NAME}`}
+                  title="Drag to spin · tap to talk"
+                  onPointerDown={(e) => { novaDownX.current = e.clientX; }}
+                  onClick={(e) => { if (Math.abs(e.clientX - novaDownX.current) < 6) setScreen("assistant"); }}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") setScreen("assistant"); }}
+                >
+                  <Nova3D
+                    mood={sceneMood}
+                    accent={effectiveAccent}
+                    size={380}
+                    pointing={navigation.status === "active"}
+                    fallback={<AssistantAvatar mood={mood} size={180} />}
+                  />
+                  {info.isPlaying && <span className="float-note" aria-hidden>♪</span>}
+                </div>
+
+                <button className="greeting-bubble" onClick={() => setScreen("assistant")}>
+                  <strong>{greeting} <span aria-hidden>👋</span></strong>
+                  <small>{greetingSub}</small>
+                </button>
               </div>
-            </div>
 
-            <footer className="cluster-foot">
-              <button className="foot-card nav-foot" onClick={() => setScreen("navigation")}>
-                <span className="maneuver">{MANEUVER_GLYPHS[navigation.maneuver]}</span>
-                <span className="foot-text">
-                  <strong>{navigation.currentInstruction}</strong>
-                  <small>
-                    {navigation.distanceToNextManeuver !== null ? `${navigation.distanceToNextManeuver} m · ` : ""}
-                    ETA {navigation.etaMinutes ?? "—"} min · {navigation.destination}
-                  </small>
-                </span>
-              </button>
-              <button className="foot-card" onClick={() => setScreen("media")}>
-                <span className="eq" aria-hidden>{info.isPlaying ? "▂▅▃▇" : "▁▁▁▁"}</span>
-                <span className="foot-text">
-                  <strong>{info.trackTitle}</strong>
-                  <small>{info.isPlaying ? "Playing" : "Paused"} · {info.artist}</small>
-                </span>
-              </button>
-              <button className="foot-card nova-foot" onClick={() => setScreen("assistant")}>
-                <span className="nova-orb-icon" aria-hidden>✦</span>
-                <span className="foot-text">
-                  <strong>{ASSISTANT_NAME} · {mood}</strong>
-                  <small>Tap to talk</small>
-                </span>
-              </button>
-            </footer>
-          </section>
-        )}
+              <div className="side-col">
+                <div className="music-card">
+                  <div className="music-card-head">
+                    <span className="art" aria-hidden><Icon name="music" size={30} stroke={2} /></span>
+                    <div className="music-meta">
+                      <strong>{info.trackTitle.replace(/\s*\(Demo Track\)/, "")}</strong>
+                      <small title="Demo track">{info.artist}</small>
+                    </div>
+                    <button className={`fav-btn ${fav ? "on" : ""}`} onClick={() => setFav((f) => !f)} aria-label="Favourite track (demo)">
+                      <Icon name="heart" size={22} style={fav ? { fill: "currentColor" } : undefined} />
+                    </button>
+                  </div>
+                  <div className="track-row">
+                    <div className="track-progress" aria-hidden>
+                      <span style={{ width: `${(trackPos / TRACK_LEN) * 100}%` }} />
+                      <i style={{ left: `${(trackPos / TRACK_LEN) * 100}%` }} />
+                    </div>
+                    <small>{fmtDur(trackPos)} / {fmtDur(TRACK_LEN)}</small>
+                  </div>
+                  <div className="music-controls">
+                    <button onClick={() => cycleTrack(-1)} aria-label="Previous track"><Icon name="prev" size={24} /></button>
+                    <button
+                      className="mini-play"
+                      onClick={() => setInfo((p) => ({ ...p, isPlaying: !p.isPlaying }))}
+                      aria-label={info.isPlaying ? "Pause" : "Play"}
+                    >
+                      <Icon name={info.isPlaying ? "pause" : "play"} size={24} stroke={3} />
+                    </button>
+                    <button onClick={() => cycleTrack(1)} aria-label="Next track"><Icon name="next" size={24} /></button>
+                  </div>
+                </div>
 
-        {screen === "navigation" && (
+                <button className="navmini-card" onClick={() => setScreen("navigation")}>
+                  <svg className="map-bg" viewBox="0 0 236 130" preserveAspectRatio="xMidYMid slice" aria-hidden>
+                    <g stroke="var(--line)" strokeWidth="1" fill="var(--panel-2)" opacity="0.8">
+                      {[[8, 10], [64, 6], [8, 62], [70, 66], [128, 12], [140, 70], [196, 10], [190, 74]].map(([x, y], i) => (
+                        <rect key={i} x={x} y={y} width="46" height="40" rx="3" />
+                      ))}
+                    </g>
+                    <path d="M120 130 L132 80 L150 0" stroke="var(--amber)" strokeWidth="5" fill="none" strokeLinecap="round" opacity="0.9" />
+                    <path d="M120 130 L132 80 L150 0" stroke="#fff" strokeWidth="1.5" fill="none" strokeOpacity="0.5" />
+                    <path d="M101 104 L119 80 L134 104 L119 96 Z" fill="var(--amber)" />
+                  </svg>
+                  <span className="turn-chip">
+                    <b>{MANEUVER_GLYPHS[navigation.maneuver]}</b>
+                    <span>
+                      <strong>{navigation.distanceToNextManeuver !== null ? `${navigation.distanceToNextManeuver} m` : "—"}</strong>
+                      <small>{navigation.currentInstruction}</small>
+                    </span>
+                  </span>
+                </button>
+              </div>
+
+              <div className="info-row">
+                <div className="info-card">
+                  <span className="info-icon fuel"><Icon name="fuel" size={34} stroke={1.7} /></span>
+                  <div className="info-text">
+                    <small>Fuel</small>
+                    <strong>{unavailable || effective.fuelPercent === null ? "—" : `${effective.fuelPercent}%`}</strong>
+                    <span className={`bar ${effective.fuelPercent !== null && effective.fuelPercent <= 20 ? "low" : ""}`}>
+                      <i style={{ width: `${unavailable ? 0 : effective.fuelPercent ?? 0}%` }} />
+                    </span>
+                  </div>
+                </div>
+                <div className="info-card">
+                  <span className="info-icon"><Icon name="road" size={36} stroke={1.7} /></span>
+                  <div className="info-text">
+                    <small>Range (est.)</small>
+                    <strong>{unavailable || rangeKm === null ? "—" : `${rangeKm} km`}</strong>
+                  </div>
+                </div>
+                <div className="info-card">
+                  <span className="info-icon sun"><Icon name="cloud" size={36} stroke={1.7} /></span>
+                  <div className="info-text">
+                    <small>Weather <em>demo</em></small>
+                    <strong>{DEMO_WEATHER.tempC}°C</strong>
+                    <small>{DEMO_WEATHER.label}</small>
+                  </div>
+                </div>
+                <button className="explore" onClick={() => setScreen("assistant")}>
+                  <Icon name="star4" size={30} />
+                  <strong>Explore More</strong>
+                  <Icon name="chevron" size={22} stroke={2.4} />
+                </button>
+              </div>
+            </section>
+          )}
+
+{screen === "navigation" && (
           <section className="screen scroll-screen">
             <h2>Navigation</h2>
             <div className="nav-hero">
@@ -798,10 +908,11 @@ export default function App() {
             </p>
           </section>
         )}
-      </main>
+        </main>
+      </div>
 
       {/* Floating Nova companion — wanders in, hides when idle, reacts to touch */}
-      {screen !== "assistant" && (
+      {screen !== "assistant" && screen !== "cluster" && (
         novaVisible ? (
           <div className={`nova-float mood-${mood}`} aria-label={`${ASSISTANT_NAME} companion`}>
             <button
