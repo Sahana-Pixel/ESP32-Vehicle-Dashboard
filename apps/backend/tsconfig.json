@@ -1,0 +1,53 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": [
+      "dom",
+      "dom.iterable",
+      "ES2022"
+    ],
+    "jsx": "preserve",
+    "moduleResolution": "bundler",
+    "allowJs": true,
+    "incremental": true,
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ],
+    "types": [
+      "node"
+    ],
+    "paths": {
+      "@cluster/shared": [
+        "../../packages/shared/src/index.ts"
+      ],
+      "@cluster/ble-protocol": [
+        "../../packages/ble-protocol/src/index.ts"
+      ],
+      "@cluster/vehicle-core": [
+        "../../packages/vehicle-core/src/index.ts"
+      ],
+      "@cluster/navigation": [
+        "../../packages/navigation/src/index.ts"
+      ],
+      "@cluster/ai-assistant": [
+        "../../packages/ai-assistant/src/index.ts"
+      ],
+      "@/*": [
+        "./*"
+      ]
+    },
+    "esModuleInterop": true,
+    "resolveJsonModule": true
+  },
+  "include": [
+    "next-env.d.ts",
+    "app",
+    "lib",
+    ".next/types/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules"
+  ]
+}
