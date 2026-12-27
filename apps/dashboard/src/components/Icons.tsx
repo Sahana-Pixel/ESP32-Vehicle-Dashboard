@@ -23,9 +23,18 @@ const PATHS: Record<string, string> = {
   star4: "M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z",
   chevron: "M9 5l7 7-7 7",
   signal: "M5 19v-3M10 19v-6M15 19V9M20 19V4",
+  mic: "M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21",
+  // filled rail icons
+  homeF: "M12 2.8 2.6 11.1a1 1 0 0 0 1.3 1.5l.8-.7V20a1 1 0 0 0 1 1h4.1v-5.6h4.4V21h4.1a1 1 0 0 0 1-1v-8.1l.8.7a1 1 0 0 0 1.3-1.5z",
+  navF: "M12 2.2 4.2 21.2 12 17l7.8 4.2z",
+  musicF: "M20.5 2.8v12.9a3.2 3.2 0 1 1-2.2-3V7.5L10 9.1v8.6a3.2 3.2 0 1 1-2.2-3V5.6z",
+  phoneF: "M6.6 2.8 9.4 2.5l1.9 4.6-2.2 1.6a11.6 11.6 0 0 0 6.2 6.2l1.6-2.2 4.6 1.9-.3 2.8a2.6 2.6 0 0 1-2.6 2.3A16.6 16.6 0 0 1 4.3 5.4a2.6 2.6 0 0 1 2.3-2.6z",
+  appsF: "M5 3.5h4.5A1.5 1.5 0 0 1 11 5v4.5A1.5 1.5 0 0 1 9.5 11H5a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 5 3.5zM14.5 3.5H19A1.5 1.5 0 0 1 20.5 5v4.5A1.5 1.5 0 0 1 19 11h-4.5A1.5 1.5 0 0 1 13 9.5V5a1.5 1.5 0 0 1 1.5-1.5zM5 13h4.5a1.5 1.5 0 0 1 1.5 1.5V19a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19v-4.5A1.5 1.5 0 0 1 5 13zM14.5 13H19a1.5 1.5 0 0 1 1.5 1.5V19a1.5 1.5 0 0 1-1.5 1.5h-4.5A1.5 1.5 0 0 1 13 19v-4.5a1.5 1.5 0 0 1 1.5-1.5z",
+  gearF: "M10.3 2h3.4l.5 2.7a7.8 7.8 0 0 1 2.1 1.2l2.6-1 1.7 3-2.1 1.8a7.9 7.9 0 0 1 0 2.5l2.1 1.8-1.7 3-2.6-1a7.8 7.8 0 0 1-2.1 1.2l-.5 2.8h-3.4l-.5-2.8a7.8 7.8 0 0 1-2.1-1.2l-2.6 1-1.7-3 2.1-1.8a7.9 7.9 0 0 1 0-2.5L3.4 7.9l1.7-3 2.6 1a7.8 7.8 0 0 1 2.1-1.2zM12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z",
+  carF: "M6.4 5.5h11.2a2 2 0 0 1 1.9 1.4l1.4 4.3a2 2 0 0 1 1.1 1.8v4a1 1 0 0 1-1 1H20v1.5a1 1 0 0 1-1 1h-1.5a1 1 0 0 1-1-1V18h-9v1.5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V18h-1a1 1 0 0 1-1-1v-4a2 2 0 0 1 1.1-1.8l1.4-4.3a2 2 0 0 1 1.9-1.4zM6.6 7.5 5.5 11h13l-1.1-3.5zM6.5 13.2a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6zM17.5 13.2a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z",
 };
 
-const FILLED = new Set(["prev", "next", "play", "star4", "nova"]);
+const FILLED = new Set(["prev", "next", "play", "star4", "nova", "homeF", "navF", "musicF", "phoneF", "appsF", "gearF", "carF"]);
 
 export default function Icon({
   name,
@@ -45,7 +54,8 @@ export default function Icon({
       width={size}
       height={size}
       fill={filled ? "currentColor" : "none"}
-      stroke="currentColor"
+      fillRule="evenodd"
+      stroke={filled && name.endsWith("F") ? "none" : "currentColor"}
       strokeWidth={stroke}
       strokeLinecap="round"
       strokeLinejoin="round"
@@ -53,6 +63,56 @@ export default function Icon({
       aria-hidden
     >
       <path d={PATHS[name] ?? ""} />
+    </svg>
+  );
+}
+
+/** Colour illustration icons for the bottom info cards. */
+export function FuelArt({ size = 40 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 40 40" width={size} height={size} aria-hidden>
+      <defs>
+        <linearGradient id="fa-g" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#8ff0ff" /><stop offset="1" stopColor="#19a7e0" />
+        </linearGradient>
+      </defs>
+      <path d="M8 6a3 3 0 0 1 3-3h11a3 3 0 0 1 3 3v29H8z" fill="url(#fa-g)" />
+      <rect x="11.5" y="7" width="10" height="8" rx="1.5" fill="#06233a" opacity="0.75" />
+      <rect x="5" y="34" width="23" height="3" rx="1.5" fill="url(#fa-g)" />
+      <path d="M25 14l4.5 3.2a2 2 0 0 1 .8 1.6V29a2 2 0 0 0 4 0V12l-4-4" fill="none" stroke="url(#fa-g)" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+export function RoadArt({ size = 40 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 40 40" width={size} height={size} aria-hidden>
+      <defs>
+        <linearGradient id="ra-g" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#9fb6ff" /><stop offset="1" stopColor="#4f6dff" />
+        </linearGradient>
+      </defs>
+      <path d="M15 4h2.5L12 36H4z" fill="url(#ra-g)" />
+      <path d="M22.5 4H25l11 32h-8z" fill="url(#ra-g)" />
+      <path d="M19.4 6h1.2l.4 6h-2zM19 16h2l.6 8h-3.2zM18.6 28h2.8l.6 8h-4z" fill="#e8eeff" />
+    </svg>
+  );
+}
+export function WeatherArt({ size = 44 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 44 44" width={size} height={size} aria-hidden>
+      <defs>
+        <radialGradient id="wa-s" cx="40%" cy="40%" r="60%">
+          <stop offset="0" stopColor="#ffe17a" /><stop offset="1" stopColor="#ffb31f" />
+        </radialGradient>
+        <linearGradient id="wa-c" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ffffff" /><stop offset="1" stopColor="#c9d6f2" />
+        </linearGradient>
+      </defs>
+      <g stroke="#ffc23d" strokeWidth="2.2" strokeLinecap="round">
+        <path d="M16 3v4M5.5 8.5l2.8 2.8M2 19h4M26.5 8.5l-2.8 2.8" />
+      </g>
+      <circle cx="16" cy="19" r="8" fill="url(#wa-s)" />
+      <path d="M14 38a7 7 0 0 1-.6-14 9 9 0 0 1 17.2-1.8A7.9 7.9 0 1 1 32 38z" fill="url(#wa-c)" />
     </svg>
   );
 }

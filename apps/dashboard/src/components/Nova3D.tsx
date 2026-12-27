@@ -38,9 +38,9 @@ function drawFace(
   ctx.shadowColor = main;
   ctx.shadowBlur = 26;
 
-  const eyeY = 122;
-  const eyeLX = 158;
-  const eyeRX = 354;
+  const eyeY = 120;
+  const eyeLX = 150;
+  const eyeRX = 362;
   const eye = (x: number, rx: number, ry: number, alpha = 1) => {
     ctx.save();
     ctx.globalAlpha = alpha;
@@ -60,7 +60,7 @@ function drawFace(
 
   switch (mood) {
     case "happy":
-      archEyes(22, 44);
+      archEyes(28, 54);
       break;
     case "thinking":
       ctx.lineWidth = 12;
@@ -91,8 +91,7 @@ function drawFace(
       }
       break;
     case "navigating": {
-      eye(eyeLX, 30, 36);
-      eye(eyeRX, 30, 36);
+      archEyes(22, 46);
       ctx.save();
       ctx.globalAlpha = 0.5;
       ctx.lineWidth = 5;
@@ -112,7 +111,7 @@ function drawFace(
           ctx.beginPath(); ctx.moveTo(x - 32, eyeY + 14); ctx.lineTo(x + 32, eyeY + 14); ctx.stroke();
         }
       } else {
-        archEyes(20, 42);
+        archEyes(26, 50);
       }
   }
 
@@ -151,6 +150,13 @@ function drawFace(
     ctx.beginPath(); ctx.arc(mx, my - 12, 26, Math.PI * 0.2, Math.PI * 0.8); ctx.stroke();
   }
   ctx.shadowBlur = 0;
+  // cheap bloom: blurred additive copy of the face onto itself
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  ctx.filter = "blur(10px)";
+  ctx.globalAlpha = 0.45;
+  ctx.drawImage(ctx.canvas, 0, 0);
+  ctx.restore();
 }
 
 function radialTexture(): THREE.CanvasTexture {
@@ -173,6 +179,7 @@ export default function Nova3D({
   accent,
   size = 160,
   pointing = false,
+  pixelScale = 1,
   fallback,
 }: {
   mood: NovaMood;
@@ -180,6 +187,8 @@ export default function Nova3D({
   size?: number;
   /** Navigation guidance gesture: point toward the nav card (stage right). */
   pointing?: boolean;
+  /** CSS scale applied by the parent; renders sharper when the UI is scaled up. */
+  pixelScale?: number;
   fallback: React.ReactNode;
 }) {
   const mountRef = useRef<HTMLDivElement>(null);
@@ -201,7 +210,7 @@ export default function Nova3D({
       setFailed(true);
       return;
     }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    renderer.setPixelRatio(Math.min((window.devicePixelRatio || 1) * Math.max(1, pixelScale), 3));
     renderer.setSize(size, size);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
@@ -209,7 +218,7 @@ export default function Nova3D({
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 50);
-    camera.position.set(0, 1.5, 5.7);
+    camera.position.set(0, 1.45, 5.9);
     camera.lookAt(0, 1.22, 0);
 
     // Soft studio reflections for the glossy shell + coloured night rim lights.
@@ -224,7 +233,7 @@ export default function Nova3D({
     const rimBlue = new THREE.PointLight(0x4cc9ff, 14, 12);
     rimBlue.position.set(-2.6, 2.2, -1.6);
     scene.add(rimBlue);
-    const rimViolet = new THREE.PointLight(0x8b5cf6, 10, 12);
+    const rimViolet = new THREE.PointLight(0x9fb4d0, 5, 12);
     rimViolet.position.set(2.8, 1.2, -1.8);
     scene.add(rimViolet);
 
@@ -242,7 +251,7 @@ export default function Nova3D({
       color: 0x04050c, roughness: 0.05, metalness: 0.25, clearcoat: 1, clearcoatRoughness: 0.03,
     });
     const glow = new THREE.MeshStandardMaterial({
-      color: accent0.clone(), emissive: accent0.clone(), emissiveIntensity: 1.7, roughness: 0.35, metalness: 0.1,
+      color: accent0.clone(), emissive: accent0.clone(), emissiveIntensity: 1.2, roughness: 0.35, metalness: 0.1,
     });
 
     const haloTex = radialTexture();
@@ -270,7 +279,7 @@ export default function Nova3D({
     const floor = new THREE.Group();
     scene.add(floor);
     const floorGlowMat = new THREE.MeshBasicMaterial({
-      map: haloTex, color: accent0.clone(), transparent: true, opacity: 0.6,
+      map: haloTex, color: accent0.clone(), transparent: true, opacity: 0.2,
       blending: THREE.AdditiveBlending, depthWrite: false,
     });
     tinted.push(floorGlowMat);
@@ -286,9 +295,9 @@ export default function Nova3D({
       m.rotation.x = -Math.PI / 2;
       return { m, mat, base: opacity };
     };
-    const ringA = mkRing(1.0, 1.06, 0.95);
-    const ringB = mkRing(1.32, 1.35, 0.45);
-    const ringC = mkRing(0.82, 0.84, 0.5);
+    const ringA = mkRing(1.0, 1.03, 0.55);
+    const ringB = mkRing(1.32, 1.34, 0);
+    const ringC = mkRing(0.82, 0.84, 0);
 
     // ---- character ----
     const bot = new THREE.Group();
@@ -302,7 +311,7 @@ export default function Nova3D({
     panel.rotation.x = -0.05;
     const coreRing = add(bot, new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.018, 10, 36), glow), 0, 1.04, 0.262);
     const core = add(bot, new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 16), glow), 0, 1.04, 0.268);
-    halo(bot, 0, 1.04, 0.3, 0.55, 0.7);
+    halo(bot, 0, 1.04, 0.3, 0.4, 0.3);
     const chestBars: THREE.Mesh[] = [];
     for (let i = -1; i <= 1; i++) {
       const bar = add(bot, new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.09, 0.03), glow), i * 0.075, 0.8, 0.265);
@@ -321,12 +330,12 @@ export default function Nova3D({
     const head = add(headGroup, new THREE.Mesh(new THREE.SphereGeometry(0.6, 48, 36), ceramic));
     head.scale.set(1.1, 0.95, 1);
     const visor = add(headGroup, new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28), visorMat), 0, -0.03, 0.42);
-    visor.scale.set(0.53, 0.35, 0.22);
+    visor.scale.set(0.58, 0.41, 0.24);
     // thin glowing visor rim
-    const rimMat = new THREE.MeshBasicMaterial({ color: accent0.clone(), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false });
+    const rimMat = new THREE.MeshBasicMaterial({ color: accent0.clone(), transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.BackSide });
     tinted.push(rimMat);
     const visorRim = add(headGroup, new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28), rimMat), 0, -0.03, 0.42);
-    visorRim.scale.set(0.545, 0.365, 0.225);
+    visorRim.scale.set(0.6, 0.43, 0.25);
     visorRim.renderOrder = -1;
 
     const faceCanvas = document.createElement("canvas");
@@ -339,11 +348,13 @@ export default function Nova3D({
     const oled = add(
       headGroup,
       new THREE.Mesh(
-        new THREE.PlaneGeometry(0.84, 0.47),
+        new THREE.PlaneGeometry(0.94, 0.53),
         new THREE.MeshBasicMaterial({ map: faceTex, transparent: true, toneMapped: false, depthWrite: false }),
       ),
-      0, -0.03, 0.645,
+      0, -0.03, 0.67,
     );
+    // eye glow halos in front of the visor
+    
     oled.rotation.x = -0.03;
 
     // Ear-cups with glowing rings (headphone look) + thinking arcs
@@ -359,7 +370,7 @@ export default function Nova3D({
       ringTrim.rotation.y = Math.PI / 2;
       const dot = add(g, new THREE.Mesh(new THREE.SphereGeometry(0.05, 14, 14), glow), s * 0.1, 0, 0);
       dot.scale.set(0.5, 1, 1);
-      halo(g, s * 0.13, 0, 0, 0.62, 0.55);
+      halo(g, s * 0.13, 0, 0, 0.45, 0.25);
       const arc = add(g, new THREE.Mesh(new THREE.TorusGeometry(0.235, 0.02, 8, 28, Math.PI * 1.3), glow), s * 0.1, 0, 0);
       arc.rotation.y = Math.PI / 2;
       arc.visible = false;
@@ -376,37 +387,43 @@ export default function Nova3D({
     const mkArm = (side: 1 | -1) => {
       const g = new THREE.Group();
       g.position.set(0.36 * side, 1.22, 0);
-      g.add(new THREE.Mesh(new THREE.SphereGeometry(0.1, 18, 14), graphite));
-      add(g, new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.22, 6, 16), ceramic), 0, -0.22, 0);
-      add(g, new THREE.Mesh(new THREE.SphereGeometry(0.07, 14, 12), graphite), 0, -0.42, 0);
-      add(g, new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.1, 6, 12), ceramic), 0, -0.52, 0.01);
-      const hand = add(g, new THREE.Mesh(new THREE.SphereGeometry(0.085, 16, 14), graphite), 0, -0.64, 0.015);
+      const pad = add(g, new THREE.Mesh(new THREE.SphereGeometry(0.115, 18, 14), ceramic), 0, 0.01, 0);
+      pad.scale.set(1, 0.8, 1);
+      add(g, new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.16, 6, 16), ceramic), 0, -0.18, 0);
+      const elbow = add(g, new THREE.Group(), 0, -0.34, 0);
+      elbow.add(new THREE.Mesh(new THREE.SphereGeometry(0.068, 14, 12), graphite));
+      add(elbow, new THREE.Mesh(new THREE.CapsuleGeometry(0.064, 0.12, 6, 12), ceramic), 0, -0.13, 0);
+      const cuff = add(elbow, new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.012, 8, 20), glow), 0, -0.2, 0);
+      cuff.rotation.x = Math.PI / 2;
+      const hand = add(elbow, new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 14), graphite), 0, -0.27, 0.01);
       hand.scale.set(1, 0.9, 1);
       bot.add(g);
-      return g;
+      return { g, elbow };
     };
-    const armL = mkArm(-1);
-    const armR = mkArm(1);
+    const { g: armL, elbow: elbowL } = mkArm(-1);
+    const { g: armR, elbow: elbowR } = mkArm(1);
 
     // Legs: thigh, knee, foot with a glowing sole strip
     const mkLeg = (side: 1 | -1) => {
       const g = new THREE.Group();
       g.position.set(0.15 * side, 0.64, 0);
-      add(g, new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.18, 6, 16), ceramic), 0, -0.17, 0);
-      add(g, new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 12), graphite), 0, -0.33, 0);
-      const foot = add(g, new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.16, 6, 14), ceramic), 0, -0.5, 0.07);
+      add(g, new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.1, 6, 16), ceramic), 0, -0.12, 0);
+      const knee = add(g, new THREE.Group(), 0, -0.26, 0);
+      knee.add(new THREE.Mesh(new THREE.SphereGeometry(0.08, 14, 12), graphite));
+      add(knee, new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.08, 6, 14), ceramic), 0, -0.11, 0);
+      const foot = add(knee, new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.16, 6, 14), ceramic), 0, -0.27, 0.06);
       foot.rotation.x = Math.PI / 2;
-      foot.scale.set(1, 1, 0.7);
-      const sole = add(g, new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.025, 0.36), glow), 0, -0.585, 0.07);
+      foot.scale.set(1.05, 1, 0.72);
+      const sole = add(knee, new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.025, 0.36), glow), 0, -0.345, 0.06);
       sole.scale.set(0.95, 1, 0.92);
       bot.add(g);
-      return g;
+      return { g, knee };
     };
-    const legL = mkLeg(-1);
-    const legR = mkLeg(1);
+    const { g: legL, knee: kneeL } = mkLeg(-1);
+    const { g: legR, knee: kneeR } = mkLeg(1);
 
     // Drag to rotate, ease back to the 3/4 view on release
-    const HOME_ROT = 0.3;
+    const HOME_ROT = -0.42;
     let targetRotY = HOME_ROT;
     let dragging = false;
     let lastX = 0;
@@ -461,18 +478,27 @@ export default function Nova3D({
 
       // body motion
       bot.rotation.y += (targetRotY - bot.rotation.y) * 0.08;
-      const walkSpeed = m === "happy" ? 8 : m === "resting" ? 0.8 : 4.6;
-      const swing = Math.sin(t * walkSpeed) * (m === "resting" ? 0.04 : 0.45) * amp;
-      legL.rotation.x = swing;
-      legR.rotation.x = -swing;
-      bot.position.y = Math.abs(Math.sin(t * walkSpeed)) * 0.045 * amp;
+      const walkSpeed = m === "happy" ? 7 : m === "resting" ? 0.8 : 4.2;
+      const ph = t * walkSpeed;
+      const stride = (m === "resting" ? 0.04 : 0.55) * amp;
+      const swing = Math.sin(ph) * stride;
+      legL.rotation.x = -swing;
+      legR.rotation.x = swing;
+      // knee bends while the leg swings forward
+      kneeL.rotation.x = (0.12 + Math.max(0, Math.cos(ph)) * 0.75) * (stride / 0.55);
+      kneeR.rotation.x = (0.12 + Math.max(0, -Math.cos(ph)) * 0.75) * (stride / 0.55);
+      bot.position.y = Math.abs(Math.cos(ph)) * 0.05 * amp - 0.02;
+      bot.rotation.z = Math.sin(ph) * 0.035 * amp;
+      bot.rotation.x = 0.05;
+      elbowL.rotation.x = -0.55 - Math.max(0, -swing) * 0.6;
+      elbowR.rotation.x = -0.55 - Math.max(0, swing) * 0.6;
       torso.scale.set(1, 1 + (m === "resting" ? Math.sin(t * 1.1) * 0.015 : 0), 0.86);
 
       // arms: positive z swings the right arm outward, negative the left
       armL.rotation.z = -0.1;
       armR.rotation.z = 0.1;
-      armL.rotation.x = -swing * 0.9;
-      armR.rotation.x = swing * 0.9;
+      armL.rotation.x = swing * 0.9;
+      armR.rotation.x = -swing * 0.9;
       if (m === "happy") {
         armR.rotation.z = 2.5 + Math.sin(t * 7) * 0.4; // greeting wave
         armR.rotation.x = 0;
@@ -512,7 +538,7 @@ export default function Nova3D({
         headGroup.rotation.z = Math.sin(t * 0.9) * 0.05;
         headGroup.rotation.y = Math.sin(t * 0.5) * 0.1;
       }
-      if (m !== "navigating") headGroup.rotation.y *= 0.92;
+      if (m !== "navigating") headGroup.rotation.y = headGroup.rotation.y * 0.92 + (-bot.rotation.y * 0.55) * 0.08;
 
       // ear progress arcs while thinking
       const showArc = m === "thinking";
@@ -528,7 +554,7 @@ export default function Nova3D({
       });
       core.scale.setScalar(1 + Math.sin(t * (m === "listening" ? 6 : 2.2)) * (m === "listening" ? 0.2 : 0.08));
       coreRing.rotation.z = t * 0.6;
-      glow.emissiveIntensity = m === "listening" || m === "happy" ? 2.3 : 1.65;
+      glow.emissiveIntensity = m === "listening" || m === "happy" ? 1.6 : 1.2;
 
       // platform pulse
       const pulse = 0.5 + 0.5 * Math.sin(t * 2.2);
@@ -536,7 +562,7 @@ export default function Nova3D({
       ringB.m.scale.setScalar(1 + 0.04 * Math.sin(t * 1.6));
       ringB.mat.opacity = ringB.base * (0.6 + 0.4 * (1 - pulse));
       ringC.m.scale.setScalar(1 + 0.06 * Math.sin(t * 2.2 + 1));
-      floorGlowMat.opacity = 0.5 + 0.12 * pulse;
+      floorGlowMat.opacity = 0.18 + 0.05 * pulse;
 
       renderer.render(scene, camera);
     };
@@ -564,7 +590,7 @@ export default function Nova3D({
     };
     // size changes rebuild the canvas; mood/accent/pointing flow via refs
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [size]);
+  }, [size, pixelScale]);
 
   if (failed) return <>{fallback}</>;
   return <div ref={mountRef} className="nova3d" style={{ width: size, height: size }} aria-hidden />;

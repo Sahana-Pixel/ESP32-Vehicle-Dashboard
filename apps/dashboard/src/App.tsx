@@ -4,6 +4,7 @@ import { MANEUVER_GLYPHS, NavigationSimulator } from "@cluster/navigation";
 import { ASSISTANT_NAME, handleLocalIntent, type AssistantResponse } from "@cluster/ai-assistant";
 import Nova3D, { type NovaMood } from "./components/Nova3D";
 import Icon from "./components/Icons";
+import NightScene, { type SceneMode } from "./components/NightScene";
 import {
   WARNING_LABELS,
   type AssistantMessage,
@@ -32,8 +33,8 @@ interface ThemePreset {
 
 const THEMES: ThemePreset[] = [
   {
-    id: "nova", name: "Nova Night", mode: "dark", accent: "#3ec9ff",
-    vars: { "--bg": "#050818", "--panel": "#0b1237", "--panel-2": "#141d52", "--line": "#27388a", "--ink": "#f2f5ff", "--muted": "#9aa8de" },
+    id: "graphite", name: "Graphite", mode: "dark", accent: "#4cc2ff",
+    vars: { "--bg": "#0d0f14", "--panel": "#161920", "--panel-2": "#1d2129", "--line": "#2a2f3a", "--ink": "#eceff4", "--muted": "#8a92a3" },
   },
   {
     id: "midnight", name: "Midnight Onyx", mode: "dark", accent: "#f2b33d",
@@ -57,20 +58,17 @@ const THEMES: ThemePreset[] = [
   },
 ];
 
-const ACCENT_SWATCHES = ["#3ec9ff", "#a78bfa", "#f2b33d", "#43d6b5", "#38bdf8", "#e5533d", "#a3e635", "#fb7185"];
+const ACCENT_SWATCHES = ["#4cc2ff", "#f2b33d", "#43d6b5", "#38bdf8", "#e5533d", "#a3e635", "#fb7185"];
 
 const NAV_ITEMS: { id: Screen; label: string; icon: string }[] = [
-  { id: "cluster", label: "Home", icon: "home" },
-  { id: "navigation", label: "Navigate", icon: "nav" },
-  { id: "media", label: "Music", icon: "music" },
-  { id: "bluetooth", label: "Phone", icon: "phone" },
-  { id: "vehicle", label: "Vehicle", icon: "vehicle" },
+  { id: "cluster", label: "Home", icon: "homeF" },
+  { id: "navigation", label: "Navigate", icon: "navF" },
+  { id: "media", label: "Music", icon: "musicF" },
+  { id: "vehicle", label: "Vehicle", icon: "appsF" },
   { id: "assistant", label: ASSISTANT_NAME, icon: "nova" },
-  { id: "settings", label: "Settings", icon: "settings" },
+  { id: "settings", label: "Settings", icon: "gearF" },
 ];
 
-// Demo weather until a weather source is wired (shown with a "demo" tag).
-const DEMO_WEATHER = { tempC: 24, label: "Partly Cloudy" };
 const TRACK_LEN = 212;
 
 interface SimMessage {
@@ -110,6 +108,33 @@ function AssistantAvatar({ mood, size = 120 }: { mood: AssistantMood; size?: num
   );
 }
 
+function hexToRgb(h: string): [number, number, number] {
+  const m = h.replace("#", "");
+  const n = parseInt(m.length === 3 ? m.split("").map((c) => c + c).join("") : m, 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+function mixHex(a: string, b: string, t: number): string {
+  const x = hexToRgb(a);
+  const y = hexToRgb(b);
+  return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, "0")).join("");
+}
+interface CustomColors { bg: string; panel: string; ink: string; accent: string }
+const DEFAULT_CUSTOM: CustomColors = { bg: "#0d0f14", panel: "#161920", ink: "#eceff4", accent: "#4cc2ff" };
+function buildCustomTheme(c: CustomColors): ThemePreset {
+  const [r, g, b] = hexToRgb(c.bg);
+  const light = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.5;
+  return {
+    id: "custom", name: "My Theme", mode: light ? "light" : "dark", accent: c.accent,
+    vars: {
+      "--bg": c.bg, "--panel": c.panel, "--panel-2": mixHex(c.panel, c.ink, 0.1),
+      "--line": mixHex(c.panel, c.ink, 0.22), "--ink": c.ink, "--muted": mixHex(c.ink, c.bg, 0.38),
+    },
+  };
+}
+const readJson = <T,>(key: string, fallback: T): T => {
+  try { const v = localStorage.getItem(key); return v ? (JSON.parse(v) as T) : fallback; } catch { return fallback; }
+};
+
 export default function App() {
   const simRef = useRef<VehicleSimulator | undefined>(undefined);
   if (!simRef.current) {
@@ -143,9 +168,48 @@ export default function App() {
     () => localStorage.getItem("backendUrl") || import.meta.env.VITE_BACKEND_URL || "http://localhost:8080",
   );
   const [backendState, setBackendState] = useState<"unknown" | "online" | "offline">("unknown");
-  const [themeId, setThemeId] = useState(() => localStorage.getItem("clusterTheme") || "nova");
-  const theme = THEMES.find((t) => t.id === themeId) ?? THEMES[0];
-  const [accent, setAccent] = useState(() => localStorage.getItem("clusterAccent") || "");
+  // v3 (simplified look): move everyone onto Graphite + plain background once.
+  const themeV2 = localStorage.getItem("clusterThemeV") === "3";
+  const [themeId, setThemeId] = useState(() => (themeV2 && localStorage.getItem("clusterTheme")) || "graphite");
+  const [customColors, setCustomColors] = useState<CustomColors>(() => readJson("clusterCustomTheme", DEFAULT_CUSTOM));
+  const allThemes = useMemo(() => [...THEMES, buildCustomTheme(customColors)], [customColors]);
+  const theme = allThemes.find((t) => t.id === themeId) ?? THEMES[0];
+  const [accent, setAccent] = useState(() => (themeV2 && localStorage.getItem("clusterAccent")) || "");
+  const [sceneMode, setSceneMode] = useState<SceneMode>(() => (themeV2 && (localStorage.getItem("clusterScene") as SceneMode)) || "plain");
+  const [sceneImage, setSceneImage] = useState<string | null>(() => localStorage.getItem("clusterSceneImage"));
+  const [sceneMsg, setSceneMsg] = useState("");
+  // Fixed 800x480 design canvas, scaled uniformly to whatever screen it runs on.
+  const fitScale = () => Math.min(window.innerWidth / 800, window.innerHeight / 480);
+  const [uiScale, setUiScale] = useState(fitScale);
+  useEffect(() => {
+    const onResize = () => setUiScale(fitScale());
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  useEffect(() => { localStorage.setItem("clusterThemeV", "3"); }, []);
+  useEffect(() => { localStorage.setItem("clusterCustomTheme", JSON.stringify(customColors)); }, [customColors]);
+  useEffect(() => { localStorage.setItem("clusterScene", sceneMode); }, [sceneMode]);
+  const onSceneUpload = (file: File | undefined) => {
+    if (!file) return;
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      // Downscale so it fits in localStorage and stays light on the Pi.
+      const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * k);
+      c.height = Math.round(img.height * k);
+      c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+      const data = c.toDataURL("image/jpeg", 0.85);
+      URL.revokeObjectURL(url);
+      setSceneImage(data);
+      setSceneMode("image");
+      try { localStorage.setItem("clusterSceneImage", data); setSceneMsg("Saved."); }
+      catch { setSceneMsg("Image is too large to remember after a reload — it will show until you restart."); }
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); setSceneMsg("Could not read that image."); };
+    img.src = url;
+  };
   const effectiveAccent = accent || theme.accent;
   const [autoNavView, setAutoNavView] = useState(() => localStorage.getItem("clusterAutoNav") !== "0");
   const [trackPos, setTrackPos] = useState(0);
@@ -368,18 +432,21 @@ export default function App() {
   const warnings = effective.warnings;
 
   return (
+    <div className="viewport" style={{ background: theme.vars["--bg"] }}>
     <div
       className="kiosk"
       data-theme={theme.mode}
       style={{
         filter: `brightness(${brightness / 100})`,
+        transform: `scale(${uiScale})`,
         ...theme.vars,
         "--amber": effectiveAccent,
       } as CSSProperties}
     >
+      <NightScene mode={sceneMode} imageUrl={sceneImage} dim={screen !== "cluster"} />
       <aside className="rail" aria-label="Cluster screens">
         <div className="brand" aria-hidden>
-          <Icon name="car" size={34} stroke={1.6} />
+          <Icon name="carF" size={28} />
         </div>
         {NAV_ITEMS.map((item) => (
           <button
@@ -388,7 +455,7 @@ export default function App() {
             onClick={() => setScreen(item.id)}
             aria-pressed={screen === item.id}
           >
-            <Icon name={item.icon} size={24} />
+            <Icon name={item.icon} size={22} />
             <span>{item.label}</span>
             {item.id === "vehicle" && warnings.length > 0 && <span className="rail-dot" />}
           </button>
@@ -397,189 +464,106 @@ export default function App() {
 
       <div className="main-col">
         <header className="topbar">
-          <span className="tagline">Drive Smart <i aria-hidden>•</i> Stay Ahead</span>
+          <span className="ts-clock">{clock}<small>{bigDate}</small></span>
           <div className="head-warnings">
             {warnings.map((w) => (
               <span key={w} className="warn-chip">▲ {WARNING_LABELS[w]}</span>
             ))}
           </div>
           <div className="top-status">
-            <span className={`ts-icon ${effective.bleConnected ? "on" : "off"}`} title={effective.bleConnected ? "BLE connected" : "BLE offline"}>
-              <Icon name="bluetooth" size={20} />
-            </span>
+            <button
+              className={`ts-icon ${effective.bleConnected ? "on" : "off"}`}
+              onClick={() => setScreen("bluetooth")}
+              aria-label={`Bluetooth — ${effective.bleConnected ? "connected" : "offline"}`}
+            >
+              <Icon name="bluetooth" size={18} />
+            </button>
             <span className={`ts-icon ${backendState === "online" ? "on" : "off"}`} title={`Backend ${backendState}`}>
-              <Icon name="wifi" size={20} />
+              <Icon name="wifi" size={18} />
             </span>
-            <span className="ts-icon on" title={`Data: ${effective.dataSource}`}>
-              <Icon name="signal" size={20} />
-            </span>
-            <span className="ts-temp" title="Demo weather">{DEMO_WEATHER.tempC}°C</span>
-            <span className="ts-clock">{clock}</span>
           </div>
         </header>
 
         <main className="stage">
           {screen === "cluster" && (
             <section className="screen home">
-              <div className="hero">
-                <svg className="hero-bg" viewBox="0 0 450 350" preserveAspectRatio="xMidYMax slice" aria-hidden>
-                  <defs>
-                    <radialGradient id="planet" cx="30%" cy="35%" r="75%">
-                      <stop offset="0" stopColor="var(--amber)" stopOpacity="0.05" />
-                      <stop offset="0.7" stopColor="#6d4bd8" stopOpacity="0.14" />
-                      <stop offset="1" stopColor="var(--amber)" stopOpacity="0.55" />
-                    </radialGradient>
-                    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0" stopColor="#0a1442" />
-                      <stop offset="1" stopColor="#120a36" />
-                    </linearGradient>
-                    <linearGradient id="ridge" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0" stopColor="#1a2a6e" />
-                      <stop offset="1" stopColor="#0a1238" />
-                    </linearGradient>
-                  </defs>
-                  <circle cx="395" cy="130" r="130" fill="url(#planet)" />
-                  <circle cx="395" cy="130" r="130" fill="none" stroke="var(--amber)" strokeOpacity="0.35" strokeWidth="1.5" />
-                  {[[40, 30], [90, 70], [150, 22], [210, 48], [262, 20], [318, 56], [120, 110], [30, 140], [230, 100], [350, 18]].map(([x, y], i) => (
-                    <circle key={i} cx={x} cy={y} r={i % 3 === 0 ? 1.6 : 1} fill="#cfe0ff" className="star" style={{ animationDelay: `${i * 0.37}s` }} />
-                  ))}
-                  <path d="M0 232 L52 188 L96 214 L158 160 L214 208 L262 176 L318 214 L372 184 L450 226 L450 350 L0 350 Z" fill="url(#ridge)" opacity="0.9" />
-                  <path d="M0 246 L70 222 L140 242 L220 214 L300 244 L380 222 L450 244 L450 350 L0 350 Z" fill="#0b1240" opacity="0.95" />
-                  <rect x="0" y="238" width="450" height="112" fill="url(#ground)" />
-                  <rect x="0" y="238" width="450" height="2" fill="var(--amber)" opacity="0.5" />
-                  <g stroke="var(--amber)" strokeOpacity="0.22" strokeWidth="1">
-                    {[-200, -120, -50, 20, 90, 160, 230, 300, 370, 450, 530, 650].map((x, i) => (
-                      <line key={i} x1={225 + (x - 225) * 0.12} y1="240" x2={x} y2="350" />
-                    ))}
-                    {[256, 276, 300, 330].map((y) => (
-                      <line key={y} x1="0" y1={y} x2="450" y2={y} strokeOpacity="0.12" />
-                    ))}
-                  </g>
-                </svg>
-
-                <div className="hero-clock">
-                  <div className="big-clock">
-                    {bigClock.replace(/\s?[AP]M$/i, "")}
-                    {/[AP]M$/i.test(bigClock) && <small>{bigClock.slice(-2).toUpperCase()}</small>}
+              <div className="drive-col">
+                <div className="meter">
+                  <div className="meter-head">
+                    <span>Fuel</span>
+                    <strong>{unavailable || effective.fuelPercent === null ? "—" : `${effective.fuelPercent}%`}</strong>
                   </div>
-                  <div className="big-date">{bigDate}</div>
+                  <span className={`bar ${effective.fuelPercent !== null && effective.fuelPercent <= 20 ? "low" : ""}`}>
+                    <i style={{ width: `${unavailable ? 0 : effective.fuelPercent ?? 0}%` }} />
+                  </span>
                 </div>
-
-                <div className="speed-chip" aria-label={`Speed ${effective.speedKmh} kilometres per hour`}>
-                  <strong>{unavailable ? "—" : effective.speedKmh}</strong>
-                  <span>km/h</span>
-                  <em>{unavailable ? "—" : effective.gear}</em>
+                <div className="meter">
+                  <div className="meter-head">
+                    <span>Battery</span>
+                    <strong>{unavailable || effective.batteryPercent === null ? "—" : `${effective.batteryPercent}%`}</strong>
+                  </div>
+                  <span className={`bar ${effective.batteryPercent !== null && effective.batteryPercent <= 20 ? "low" : ""}`}>
+                    <i style={{ width: `${unavailable ? 0 : effective.batteryPercent ?? 0}%` }} />
+                  </span>
+                  <small className="muted">{effective.batteryVoltage === null ? "" : `${effective.batteryVoltage.toFixed(1)} V`}</small>
                 </div>
+                <span className="muted source-line">From ESP32 · {effective.dataSource}</span>
+              </div>
 
-                <div
-                  className="nova-hero"
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`Talk to ${ASSISTANT_NAME}`}
-                  title="Drag to spin · tap to talk"
-                  onPointerDown={(e) => { novaDownX.current = e.clientX; }}
-                  onClick={(e) => { if (Math.abs(e.clientX - novaDownX.current) < 6) setScreen("assistant"); }}
-                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") setScreen("assistant"); }}
+              <div
+                className="nova-cell"
+                role="button"
+                tabIndex={0}
+                aria-label={`Talk to ${ASSISTANT_NAME}`}
+                title="Tap to talk · drag to spin"
+                onPointerDown={(e) => { novaDownX.current = e.clientX; }}
+                onClick={(e) => { if (Math.abs(e.clientX - novaDownX.current) < 6) setScreen("assistant"); }}
+                onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") setScreen("assistant"); }}
+              >
+                <Nova3D
+                  mood={sceneMood}
+                  accent={effectiveAccent}
+                  size={320}
+                  pixelScale={uiScale}
+                  pointing={navigation.status === "active"}
+                  fallback={<AssistantAvatar mood={mood} size={160} />}
+                />
+                <button
+                  className={`ask-nova ${mood === "listening" ? "live" : ""}`}
+                  onClick={(e) => { e.stopPropagation(); setScreen("assistant"); startListening(); }}
                 >
-                  <Nova3D
-                    mood={sceneMood}
-                    accent={effectiveAccent}
-                    size={380}
-                    pointing={navigation.status === "active"}
-                    fallback={<AssistantAvatar mood={mood} size={180} />}
-                  />
-                  {info.isPlaying && <span className="float-note" aria-hidden>♪</span>}
-                </div>
-
-                <button className="greeting-bubble" onClick={() => setScreen("assistant")}>
-                  <strong>{greeting} <span aria-hidden>👋</span></strong>
-                  <small>{greetingSub}</small>
+                  <Icon name="mic" size={16} /> {mood === "listening" ? "Listening…" : `Ask ${ASSISTANT_NAME}`}
                 </button>
               </div>
 
               <div className="side-col">
-                <div className="music-card">
-                  <div className="music-card-head">
-                    <span className="art" aria-hidden><Icon name="music" size={30} stroke={2} /></span>
-                    <div className="music-meta">
-                      <strong>{info.trackTitle.replace(/\s*\(Demo Track\)/, "")}</strong>
-                      <small title="Demo track">{info.artist}</small>
-                    </div>
-                    <button className={`fav-btn ${fav ? "on" : ""}`} onClick={() => setFav((f) => !f)} aria-label="Favourite track (demo)">
-                      <Icon name="heart" size={22} style={fav ? { fill: "currentColor" } : undefined} />
-                    </button>
+                <div className="card music-card">
+                  <div className="music-meta">
+                    <strong>{info.trackTitle.replace(/\s*\(Demo Track\)/, "")}</strong>
+                    <small title="Demo track">{info.artist}</small>
                   </div>
-                  <div className="track-row">
-                    <div className="track-progress" aria-hidden>
-                      <span style={{ width: `${(trackPos / TRACK_LEN) * 100}%` }} />
-                      <i style={{ left: `${(trackPos / TRACK_LEN) * 100}%` }} />
-                    </div>
-                    <small>{fmtDur(trackPos)} / {fmtDur(TRACK_LEN)}</small>
+                  <div className="track-progress" aria-hidden>
+                    <span style={{ width: `${(trackPos / TRACK_LEN) * 100}%` }} />
                   </div>
                   <div className="music-controls">
-                    <button onClick={() => cycleTrack(-1)} aria-label="Previous track"><Icon name="prev" size={24} /></button>
+                    <button onClick={() => cycleTrack(-1)} aria-label="Previous track"><Icon name="prev" size={20} /></button>
                     <button
                       className="mini-play"
                       onClick={() => setInfo((p) => ({ ...p, isPlaying: !p.isPlaying }))}
                       aria-label={info.isPlaying ? "Pause" : "Play"}
                     >
-                      <Icon name={info.isPlaying ? "pause" : "play"} size={24} stroke={3} />
+                      <Icon name={info.isPlaying ? "pause" : "play"} size={20} stroke={2.6} />
                     </button>
-                    <button onClick={() => cycleTrack(1)} aria-label="Next track"><Icon name="next" size={24} /></button>
+                    <button onClick={() => cycleTrack(1)} aria-label="Next track"><Icon name="next" size={20} /></button>
                   </div>
                 </div>
 
-                <button className="navmini-card" onClick={() => setScreen("navigation")}>
-                  <svg className="map-bg" viewBox="0 0 236 130" preserveAspectRatio="xMidYMid slice" aria-hidden>
-                    <g stroke="var(--line)" strokeWidth="1" fill="var(--panel-2)" opacity="0.8">
-                      {[[8, 10], [64, 6], [8, 62], [70, 66], [128, 12], [140, 70], [196, 10], [190, 74]].map(([x, y], i) => (
-                        <rect key={i} x={x} y={y} width="46" height="40" rx="3" />
-                      ))}
-                    </g>
-                    <path d="M120 130 L132 80 L150 0" stroke="var(--amber)" strokeWidth="5" fill="none" strokeLinecap="round" opacity="0.9" />
-                    <path d="M120 130 L132 80 L150 0" stroke="#fff" strokeWidth="1.5" fill="none" strokeOpacity="0.5" />
-                    <path d="M101 104 L119 80 L134 104 L119 96 Z" fill="var(--amber)" />
-                  </svg>
-                  <span className="turn-chip">
-                    <b>{MANEUVER_GLYPHS[navigation.maneuver]}</b>
-                    <span>
-                      <strong>{navigation.distanceToNextManeuver !== null ? `${navigation.distanceToNextManeuver} m` : "—"}</strong>
-                      <small>{navigation.currentInstruction}</small>
-                    </span>
+                <button className="card turn-card" onClick={() => setScreen("navigation")}>
+                  <span className="turn-glyph">{MANEUVER_GLYPHS[navigation.maneuver]}</span>
+                  <span className="turn-text">
+                    <strong>{navigation.distanceToNextManeuver !== null ? `${navigation.distanceToNextManeuver} m` : "No route"}</strong>
+                    <small>{navigation.currentInstruction}</small>
                   </span>
-                </button>
-              </div>
-
-              <div className="info-row">
-                <div className="info-card">
-                  <span className="info-icon fuel"><Icon name="fuel" size={34} stroke={1.7} /></span>
-                  <div className="info-text">
-                    <small>Fuel</small>
-                    <strong>{unavailable || effective.fuelPercent === null ? "—" : `${effective.fuelPercent}%`}</strong>
-                    <span className={`bar ${effective.fuelPercent !== null && effective.fuelPercent <= 20 ? "low" : ""}`}>
-                      <i style={{ width: `${unavailable ? 0 : effective.fuelPercent ?? 0}%` }} />
-                    </span>
-                  </div>
-                </div>
-                <div className="info-card">
-                  <span className="info-icon"><Icon name="road" size={36} stroke={1.7} /></span>
-                  <div className="info-text">
-                    <small>Range (est.)</small>
-                    <strong>{unavailable || rangeKm === null ? "—" : `${rangeKm} km`}</strong>
-                  </div>
-                </div>
-                <div className="info-card">
-                  <span className="info-icon sun"><Icon name="cloud" size={36} stroke={1.7} /></span>
-                  <div className="info-text">
-                    <small>Weather <em>demo</em></small>
-                    <strong>{DEMO_WEATHER.tempC}°C</strong>
-                    <small>{DEMO_WEATHER.label}</small>
-                  </div>
-                </div>
-                <button className="explore" onClick={() => setScreen("assistant")}>
-                  <Icon name="star4" size={30} />
-                  <strong>Explore More</strong>
-                  <Icon name="chevron" size={22} stroke={2.4} />
                 </button>
               </div>
             </section>
@@ -818,7 +802,7 @@ export default function App() {
             <h2>Settings</h2>
             <h3>Appearance — theme &amp; colour</h3>
             <div className="mode-grid" role="radiogroup" aria-label="Theme">
-              {THEMES.map((t) => (
+              {allThemes.map((t) => (
                 <button
                   key={t.id}
                   role="radio"
@@ -857,6 +841,60 @@ export default function App() {
                 />
               </label>
               <button className="mini-btn" onClick={() => setAccent("")}>Reset to theme accent</button>
+            </div>
+            <h3>Custom theme</h3>
+            <div className="custom-theme">
+              {([
+                ["bg", "Background"],
+                ["panel", "Cards & panels"],
+                ["ink", "Text"],
+                ["accent", "Glow / accent"],
+              ] as [keyof CustomColors, string][]).map(([k, label]) => (
+                <label key={k} className="color-field">
+                  <input
+                    type="color"
+                    value={customColors[k]}
+                    onChange={(e) => { setCustomColors((c) => ({ ...c, [k]: e.target.value })); setThemeId("custom"); setAccent(""); }}
+                  />
+                  <span>{label}</span>
+                </label>
+              ))}
+              <button className="mini-btn" onClick={() => { setCustomColors(DEFAULT_CUSTOM); }}>Reset custom colours</button>
+            </div>
+            <h3>Background</h3>
+            <div className="mode-grid" role="radiogroup" aria-label="Background">
+              {([
+                ["plain", "Plain", "Solid theme colour (default)"],
+                ["landscape", "Night landscape (3D)", "Layered mountains and lake with depth parallax"],
+                ["image", "My image", sceneImage ? "Your uploaded picture" : "Upload a picture below"],
+              ] as [SceneMode, string, string][]).map(([m, label, desc]) => (
+                <button
+                  key={m}
+                  role="radio"
+                  aria-checked={sceneMode === m}
+                  className={`mode-card ${sceneMode === m ? "active" : ""}`}
+                  onClick={() => setSceneMode(m)}
+                  disabled={m === "image" && !sceneImage}
+                >
+                  <strong>{label}</strong>
+                  <small>{desc}</small>
+                </button>
+              ))}
+            </div>
+            <div className="accent-row">
+              <label className="mini-btn upload-btn">
+                Upload background image…
+                <input type="file" accept="image/*" onChange={(e) => onSceneUpload(e.target.files?.[0])} />
+              </label>
+              {sceneImage && (
+                <button className="mini-btn" onClick={() => {
+                  setSceneImage(null);
+                  localStorage.removeItem("clusterSceneImage");
+                  if (sceneMode === "image") setSceneMode("landscape");
+                  setSceneMsg("");
+                }}>Remove image</button>
+              )}
+              {sceneMsg && <span>{sceneMsg}</span>}
             </div>
             <h3>Driving behaviour</h3>
             <label className="check-row">
@@ -948,6 +986,7 @@ export default function App() {
           </button>
         )
       )}
+    </div>
     </div>
   );
 }
