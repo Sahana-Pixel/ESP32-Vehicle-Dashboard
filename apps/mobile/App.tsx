@@ -332,6 +332,12 @@ function PhonePage({ phone, connected, shared, save }: { phone: ReturnType<typeo
               {!st.canOpenApps && <T size="small" color={C.muted}>Talking also needs Allow opening apps, so the card can appear.</T>}
             </>
           )}
+          {!st.canLocate && (
+            <>
+              <T color={C.muted}>To draw the route from where you are, allow location and choose Allow all the time, because Google Maps is on the screen while you drive. It is read only while Google Maps gives directions. The car display sends it to Google to draw the map.</T>
+              <Button title="Allow location" kind="quiet" onPress={() => void phone.allowPlace()} />
+            </>
+          )}
           {!st.canReachPeople && (
             <>
               <T color={C.muted}>To ask NAVIX to message or call someone by name, allow contacts and calls. Your contacts stay on this phone.</T>

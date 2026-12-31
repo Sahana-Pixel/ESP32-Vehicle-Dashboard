@@ -14,6 +14,9 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.drawable.Drawable
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
 import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.browse.MediaBrowser
@@ -64,14 +67,14 @@ class PhoneService : NotificationListenerService() {
     thread = HandlerThread("car-link").also { it.start() }
     handler = Handler(thread.looper)
     voice = Voice(this, handler)
-    link = CarLink(this, handler, { linkState = it }, { sendAll() }, { act(it) })
+    link = CarLink(this, handler, { linkState = it; follow() }, { sendAll() }, { act(it) })
     running = this
   }
 
   override fun onDestroy() {
     running = null
     linkState = "off"
-    handler.post { letGo(); voice.close(); link.stop(); thread.quitSafely() }
+    handler.post { letGo(); stopFollowing(); voice.close(); link.stop(); thread.quitSafely() }
     super.onDestroy()
   }
 
@@ -87,6 +90,7 @@ class PhoneService : NotificationListenerService() {
     handler.post {
       listening = false
       letGo()
+      stopFollowing()
       player?.unregisterCallback(playing)
       player = null
       link.stop()
@@ -102,6 +106,7 @@ class PhoneService : NotificationListenerService() {
 
   private fun sendAll() {
     if (!listening) return
+    stopFollowing()
     lastIcon = ""
     mapsKey = null
     callKey = null
@@ -113,6 +118,43 @@ class PhoneService : NotificationListenerService() {
     now?.forEach { read(it, old = true) }
     sendPlayers()
     sendMedia()
+    follow()
+  }
+
+  // --- where the phone is ----------------------------------------------------
+  private var following = false
+  private val moved = object : LocationListener {
+    override fun onLocationChanged(l: Location) {
+      link.send("where", JSONObject().put("where", JSONObject().put("lat", l.latitude).put("lng", l.longitude)))
+    }
+    // Older Android versions crash without these.
+    override fun onProviderEnabled(provider: String) {}
+    override fun onProviderDisabled(provider: String) {}
+    @Deprecated("Only Android 9 and older call this")
+    override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+  }
+
+  /** The place is read only while Google Maps is guiding and the car display is there to show it. */
+  private fun follow() {
+    val wanted = listening && linkState == "online" && mapsKey != null && allowed(android.Manifest.permission.ACCESS_FINE_LOCATION)
+    if (!wanted) return stopFollowing()
+    if (following) return
+    val places = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+    try {
+      val from = listOf("fused", LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER).firstOrNull { it in places.allProviders } ?: return
+      following = true
+      places.getLastKnownLocation(from)?.let { if (System.currentTimeMillis() - it.time < 120_000) moved.onLocationChanged(it) }
+      places.requestLocationUpdates(from, 5_000L, 25f, moved, thread.looper)
+    } catch (e: RuntimeException) {
+      // Permission was taken away, or this phone has no such source. The directions still work.
+      stopFollowing()
+    }
+  }
+
+  private fun stopFollowing() {
+    if (!following) return
+    following = false
+    try { (getSystemService(Context.LOCATION_SERVICE) as LocationManager).removeUpdates(moved) } catch (e: RuntimeException) { }
   }
 
   // --- notifications ---------------------------------------------------------
@@ -121,7 +163,7 @@ class PhoneService : NotificationListenerService() {
   override fun onNotificationRemoved(sbn: StatusBarNotification) {
     handler.post {
       when (sbn.key) {
-        mapsKey -> { mapsKey = null; link.send("nav", JSONObject().put("nav", JSONObject.NULL)) }
+        mapsKey -> { mapsKey = null; follow(); link.send("nav", JSONObject().put("nav", JSONObject.NULL)) }
         callKey -> { callKey = null; link.send("call", JSONObject().put("call", JSONObject.NULL)) }
         else -> forget(sbn.key)
       }
@@ -155,6 +197,8 @@ class PhoneService : NotificationListenerService() {
     mapsKey = sbn.key
     link.send("nav", fit(JSONObject()
       .put("title", title).put("text", text).put("sub", extras.words(Notification.EXTRA_SUB_TEXT, 80)), "nav"))
+    // After the directions, because the display forgets the place when they end.
+    follow()
     val icon = try { sbn.notification.getLargeIcon()?.loadDrawable(this)?.let(::arrow) ?: "" } catch (e: RuntimeException) { "" }
     if (icon != lastIcon) {
       lastIcon = icon

@@ -126,7 +126,8 @@ export function useCar(target: Target | null, code: string) {
       device.current = d;
       const unlock = async () => {
         try { await d.writeCharacteristicWithResponseForService(DISPLAY.service, DISPLAY.code, encode(code)); return true; }
-        catch (e) { if (await d.isConnected()) return false; throw e; }
+        // Only this answer means a wrong code. A closing display fails too, and then it is worth trying again.
+        catch (e) { if ((e as { attErrorCode?: number | null }).attErrorCode === 8) return false; throw e; }
       };
       // A wrong code never fixes itself, and retrying would lock the phone out.
       if (!(await unlock())) { setStatus("wrong-code"); return true; }

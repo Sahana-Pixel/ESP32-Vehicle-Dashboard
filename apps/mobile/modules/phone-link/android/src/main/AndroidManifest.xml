@@ -4,6 +4,11 @@
   <!-- Optional: finds the person to message or call by name. -->
   <uses-permission android:name="android.permission.READ_CONTACTS" />
   <uses-permission android:name="android.permission.CALL_PHONE" />
+  <!-- Optional: draws the route from where the phone is. Read only while Google Maps gives directions. -->
+  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+  <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+  <uses-feature android:name="android.hardware.location.gps" android:required="false" />
   <!-- Optional: talking to NAVIX. Used only after Talk is tapped on the car display. -->
   <uses-permission android:name="android.permission.RECORD_AUDIO" />
   <uses-feature android:name="android.hardware.microphone" android:required="false" />

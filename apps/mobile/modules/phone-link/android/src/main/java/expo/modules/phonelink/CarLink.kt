@@ -31,6 +31,8 @@ class CarLink(
   private var gatt: BluetoothGatt? = null
   private var address = ""
   private var code = ""
+  private var linked = false
+  private var waits = 0
   private var unlocked = false
   private var busy = false
   private var readWaiting = false
@@ -44,6 +46,8 @@ class CarLink(
   private val watch = object : Runnable {
     override fun run() {
       if (gatt != null && adapter?.isEnabled != true) drop()
+      // Android sometimes forgets a quiet wait, so an unanswered one is asked for again.
+      else if (gatt != null && !linked && ++waits >= 4) { close(); connect() }
       handler.postDelayed(this, 30_000)
     }
   }
@@ -106,6 +110,8 @@ class CarLink(
       // Permission was taken away while connected.
     }
     gatt = null
+    linked = false
+    waits = 0
     unlocked = false
     busy = false
     readWaiting = false
@@ -178,7 +184,7 @@ class CarLink(
     }
 
     override fun onConnectionStateChange(g: BluetoothGatt, status: Int, state: Int) = on(g) {
-      if (state == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) step { g.requestMtu(517) }
+      if (state == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) { linked = true; step { g.requestMtu(517) } }
       else if (state == BluetoothProfile.STATE_DISCONNECTED || status != BluetoothGatt.GATT_SUCCESS) drop()
     }
 
@@ -210,6 +216,9 @@ class CarLink(
               g.writeDescriptor(switch)
             }
           }
+        } else if (status != REFUSED) {
+          // The display closed or restarted meanwhile. That says nothing about the code.
+          drop()
         } else if (++refusals >= 2) {
           // Trying a wrong code again and again would lock the phone out.
           close()
@@ -257,6 +266,8 @@ class CarLink(
   }
 
   private companion object {
+    /** The display's answer to a wrong code: "insufficient authorization". */
+    const val REFUSED = 8
     val SERVICE: UUID = UUID.fromString("c1a50001-5c1d-4e6b-9d0a-6e6f76610001")
     val CODE: UUID = UUID.fromString("c1a50002-5c1d-4e6b-9d0a-6e6f76610001")
     val COMMAND: UUID = UUID.fromString("c1a50004-5c1d-4e6b-9d0a-6e6f76610001")

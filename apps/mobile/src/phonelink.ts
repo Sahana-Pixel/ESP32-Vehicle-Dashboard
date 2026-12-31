@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { AppState, Linking, PermissionsAndroid } from "react-native";
+import { AppState, Linking, PermissionsAndroid, Platform } from "react-native";
 import { requireOptionalNativeModule } from "expo";
 
 /** The background service in modules/phone-link. Android only: iPhones don't let apps read other apps' notifications. */
 interface PhoneLinkModule {
-  status(): { allowed: boolean; canOpenApps: boolean; canReachPeople: boolean; canListen: boolean; link: "off" | "connecting" | "online" | "wrong-code" };
+  status(): { allowed: boolean; canOpenApps: boolean; canReachPeople: boolean; canListen: boolean; canLocate: boolean; link: "off" | "connecting" | "online" | "wrong-code" };
   openAccessSettings(): void;
   openAppsSettings(): void;
   configure(address: string, code: string, maps: boolean, music: boolean, messages: boolean, calls: boolean): void;
@@ -38,5 +38,14 @@ export function usePhoneLink(address: string, code: string, { maps, music, messa
     if (got === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) await Linking.openSettings();
     refresh();
   };
-  return { status, allowMic, allow: () => native?.openAccessSettings(), allowApps: () => native?.openAppsSettings(), allowPeople };
+  const allowPlace = async () => {
+    const { PERMISSIONS: P, RESULTS: R } = PermissionsAndroid;
+    const got = await PermissionsAndroid.request(P.ACCESS_FINE_LOCATION);
+    if (got === R.NEVER_ASK_AGAIN) await Linking.openSettings();
+    // Android opens its own page for this one, where "Allow all the time" is chosen.
+    else if (got === R.GRANTED && Number(Platform.Version) >= 29
+      && (await PermissionsAndroid.request(P.ACCESS_BACKGROUND_LOCATION)) === R.NEVER_ASK_AGAIN) await Linking.openSettings();
+    refresh();
+  };
+  return { status, allowPlace, allowMic, allow: () => native?.openAccessSettings(), allowApps: () => native?.openAppsSettings(), allowPeople };
 }

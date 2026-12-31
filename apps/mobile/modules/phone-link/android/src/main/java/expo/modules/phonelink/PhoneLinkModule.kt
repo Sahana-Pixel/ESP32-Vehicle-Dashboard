@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
@@ -24,6 +25,7 @@ class PhoneLinkModule : Module() {
         "canOpenApps" to Settings.canDrawOverlays(context),
         "canReachPeople" to PEOPLE.all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED },
         "canListen" to (context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED),
+        "canLocate" to PLACE.all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED },
         "link" to PhoneService.linkState
       )
     }
@@ -51,6 +53,11 @@ class PhoneLinkModule : Module() {
   }
 }
 
+/** Google Maps is on the screen while driving, so this app is in the background and needs the second one too. */
+private val PLACE = listOfNotNull(
+  android.Manifest.permission.ACCESS_FINE_LOCATION,
+  android.Manifest.permission.ACCESS_BACKGROUND_LOCATION.takeIf { Build.VERSION.SDK_INT >= 29 }
+)
 private val PEOPLE = listOf(android.Manifest.permission.READ_CONTACTS, android.Manifest.permission.CALL_PHONE)
 
 data class Config(
