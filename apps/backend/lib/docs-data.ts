@@ -32,7 +32,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   { term: "REST API", full: "Representational State Transfer", simple: "Simple request/response web API over HTTP with JSON.", why: "Our Next.js backend exposes /api/* REST endpoints." },
   { term: "JSON", full: "JavaScript Object Notation", simple: "Text format for structured data ({key: value}).", why: "BLE payloads, API bodies and config files use JSON." },
   { term: "STT / TTS", full: "Speech-to-Text / Text-to-Speech", simple: "STT turns voice→text; TTS turns text→spoken audio.", why: "Assistant pipeline: mic → STT → intent/AI → TTS → speaker." },
-  { term: "LLM", full: "Large Language Model", simple: "AI model (like Groq-hosted Llama) that generates/understands text.", why: "Groq API powers Nova's general answers; vehicle facts stay local/deterministic." },
+  { term: "LLM", full: "Large Language Model", simple: "AI model (like Groq-hosted Llama) that generates/understands text.", why: "Groq API powers NAVIX's general answers; vehicle facts stay local/deterministic." },
   { term: "Monorepo", full: "Monolithic repository (workspace)", simple: "One git repo holding many packages/apps sharing types/config.", why: "Dashboard, backend, mobile, simulator and shared protocol stay in sync here." },
   { term: "Kiosk mode", full: "Kiosk (locked full-screen) mode", simple: "App launches full-screen at boot with no desktop chrome.", why: "Pi boots straight into the cluster — the Visteon demo experience." },
   { term: "systemd service", full: "systemd unit", simple: "Linux mechanism to auto-start programs at boot and restart them on crash.", why: "Backend + dashboard autostart on the Pi use systemd/Chromium kiosk launch." },
@@ -95,7 +95,7 @@ export const HARDWARE: HardwareItem[] = [
   },
   {
     name: "Bluetooth speaker (audio output)",
-    role: "Plays infotainment music + Nova's spoken replies in the demo.",
+    role: "Plays infotainment music + NAVIX's spoken replies in the demo.",
     details: [
       "Connects to the Pi as a Classic Bluetooth A2DP sink (PulseAudio/PipeWire). The Pi sources audio; the speaker just plays it.",
       "Simultaneous BLE (phone/ESP32 data) + A2DP audio = radio time-sharing. Usually OK at our tiny data rates; fallback = second USB BT dongle for audio.",
@@ -219,9 +219,9 @@ export const GUIDE_STEPS: GuideStep[] = [
       "Clone repo, checkout dev, pnpm install (see Commands page).",
       "Copy apps/backend/.env.example → .env.local and paste GROQ_API_KEY.",
       "Run pnpm dev; open dashboard :5173 and simulator :5174.",
-      "Move simulator sliders (low fuel, sensor failure, BLE drop) and confirm the cluster reacts; ask Nova about fuel/battery/next turn.",
+      "Move simulator sliders (low fuel, sensor failure, BLE drop) and confirm the cluster reacts; ask NAVIX about fuel/battery/next turn.",
     ],
-    doneWhen: "Dashboard updates live from the simulator and Nova answers vehicle questions; /api/health shows groqConfigured true.",
+    doneWhen: "Dashboard updates live from the simulator and NAVIX answers vehicle questions; /api/health shows groqConfigured true.",
   },
   {
     id: "s2", title: "2 · Boot the Pi + Waveshare display",
@@ -261,11 +261,11 @@ export const GUIDE_STEPS: GuideStep[] = [
   },
   {
     id: "s5", title: "5 · Assistant end-to-end (text → voice)",
-    goal: "Ask Nova by typing, then by voice; hear/see replies without invented data.",
+    goal: "Ask NAVIX by typing, then by voice; hear/see replies without invented data.",
     why: "The AI feature is only credible if answers match live vehicle state and it admits when data is unavailable — which is how the local-intent layer is built.",
     actions: [
       "From the dashboard Assistant screen: fuel, battery, next turn, warnings, play music — verify numbers match the simulator values.",
-      "Trigger sensor-failure in the simulator; ask fuel — Nova must say unavailable, not guess.",
+      "Trigger sensor-failure in the simulator; ask fuel — NAVIX must say unavailable, not guess.",
       "Test a general question — with internet + key it should come from Groq (source label 'groq'); kill Wi-Fi and confirm graceful fallback.",
       "Add a USB mic when available; test push-to-talk STT; TTS via Pi speech settings (see Pi doc).",
     ],
@@ -323,7 +323,7 @@ export interface Faq { q: string; a: string }
 export const FAQS: Faq[] = [
   { q: "Display shows picture but touch does nothing. Why?", a: "Touch is not HDMI on this model — it's the XPT2046 on SPI via the GPIO header. Enable SPI in raspi-config, add the ads7846 dtoverlay, check the 2×20 header seating, then verify with evtest. The back micro-USB is power-only. Full steps: Guide step 3 / Pi doc." },
   { q: "Pi reboots randomly / lightning-bolt icon / screen flickers?", a: "Undervoltage. Use a genuine 5 V⎓3 A supply and a short thick cable; check `vcgencmd get_throttled` (non-zero = power/thermal trouble). Cheap phone chargers are the #1 cause." },
-  { q: "Nova says 'groq' answers offline / generic fallback?", a: "Either GROQ_API_KEY is missing in apps/backend/.env.local (check /api/health → groqConfigured), the Pi has no internet, or the backend isn't running. Vehicle questions work regardless — by design." },
+  { q: "NAVIX says 'groq' answers offline / generic fallback?", a: "Either GROQ_API_KEY is missing in apps/backend/.env.local (check /api/health → groqConfigured), the Pi has no internet, or the backend isn't running. Vehicle questions work regardless — by design." },
   { q: "Dashboard loads but numbers never change?", a: "You're probably in Settings → Data mode 'Unavailable' (blanked) or 'ESP32' with no transport yet. Switch to Simulation, and if using the simulator app, remember both tabs must be on the same browser/machine (BroadcastChannel)." },
   { q: "Bluetooth speaker pairs but no sound / wrong device plays?", a: "Pairing ≠ audio routing. After connect, set the speaker as default sink (pactl list sinks / set-default-sink). Also confirm it's connected as A2DP, not just BLE-visible." },
   { q: "BLE + speaker audio keep cutting each other?", a: "One radio time-shares BLE and A2DP. Our BLE data is tiny; if dropouts persist, add a second USB Bluetooth dongle dedicated to A2DP audio. Documented in the Pi setup doc." },

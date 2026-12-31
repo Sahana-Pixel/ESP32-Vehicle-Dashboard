@@ -58,7 +58,7 @@ export default function Home() {
           <tr><td><code>GET /api/vehicle</code> · <code>POST /api/vehicle</code></td><td>Read the last vehicle snapshot, or push one from the dashboard/simulator.</td></tr>
           <tr><td><code>GET /api/navigation</code> · <code>POST /api/navigation</code></td><td>Current turn-by-turn instruction (phone pushes; cluster displays).</td></tr>
           <tr><td><code>POST /api/infotainment/control</code></td><td>Play/pause/next/volume control relay. Audio itself plays on the Pi via A2DP.</td></tr>
-          <tr><td><code>POST /api/assistant/chat</code></td><td>Nova: local vehicle intents first, Groq (server-side key) for general questions, honest offline fallback.</td></tr>
+          <tr><td><code>POST /api/assistant/chat</code></td><td>NAVIX: local vehicle intents first, Groq (server-side key) for general questions, honest offline fallback.</td></tr>
         </tbody>
       </table>
 
