@@ -87,23 +87,22 @@ class Characteristic(Node):
 class Bell(Characteristic):
     """Only says "something is waiting". The phone then reads it, which needs the code."""
 
-    ringing = False
-
+    # BlueZ requires these two, but for a paired phone it calls StopNotify when the link drops and
+    # not StartNotify when it comes back. So they are not trusted: BlueZ itself knows who listens.
     @dbus.service.method("org.bluez.GattCharacteristic1")
     def StartNotify(self):
-        self.ringing = True
+        pass
 
     @dbus.service.method("org.bluez.GattCharacteristic1")
     def StopNotify(self):
-        self.ringing = False
+        pass
 
     @dbus.service.signal(PROPS, signature="sa{sv}as")
     def PropertiesChanged(self, interface, changed, gone):
         pass
 
     def ring(self):
-        if self.ringing:
-            self.PropertiesChanged(self.interface, {"Value": dbus.ByteArray(b"1")}, [])
+        self.PropertiesChanged(self.interface, {"Value": dbus.ByteArray(b"1")}, [])
         return False
 
 
@@ -324,9 +323,17 @@ class Bluetooth:
         self.agent_path = dbus.ObjectPath("/cluster/agent")
         self.agent = Agent(self.bus, self.agent_path)
         self.bus.add_signal_receiver(self._changed, "PropertiesChanged", PROPS, BLUEZ, path_keyword="path")
+        self.bus.add_signal_receiver(self._bluez_moved, "NameOwnerChanged", "org.freedesktop.DBus", "org.freedesktop.DBus", arg0=BLUEZ)
         self._tick()
         GLib.timeout_add(1000, self._tick)
         GLib.MainLoop().run()
+
+    def _bluez_moved(self, _name, _old, new):
+        """The Bluetooth service stopped or restarted, and forgot us. The next tick publishes again."""
+        print("bluetooth:", "started again" if new else "stopped", flush=True)
+        self.adapter = None
+        self.allowed.clear()
+        self.link.phone.clear()
 
     def _changed(self, interface, changed, _gone, path=None):
         if interface == "org.bluez.Device1" and changed.get("Paired"):
@@ -361,7 +368,17 @@ class Bluetooth:
             print("bluetooth:", e, flush=True)
         return True
 
+    def _call_often(self, adapter):
+        """Linux announces only every 1.28 s, so phones are slow to find us. Best effort, until the next boot."""
+        where = "/sys/kernel/debug/bluetooth/%s/adv_" % str(adapter).rsplit("/", 1)[-1]
+        try:  # in steps of 0.625 ms: 100 to 150 ms
+            subprocess.call(["sudo", "-n", "sh", "-c", 'echo 160 > "$1min_interval"; echo 240 > "$1max_interval"', "sh", where],
+                            timeout=3, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except (OSError, subprocess.SubprocessError):
+            pass
+
     def _publish(self, adapter):
+        self._call_often(adapter)
         def report(what):
             return (lambda: print("bluetooth:", what, "ready", flush=True),
                     lambda e: print("bluetooth:", what, "failed:", e, flush=True))
