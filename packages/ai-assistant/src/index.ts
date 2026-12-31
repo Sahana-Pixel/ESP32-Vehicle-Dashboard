@@ -1,30 +1,33 @@
 /**
- * @cluster/ai-assistant — assistant persona ("Nova"), local deterministic
+ * @cluster/ai-assistant — assistant persona ("NAVIX"), local deterministic
  * intents and the Groq prompt builder.
  *
  * Rules enforced here:
- *  - Vehicle facts come ONLY from the supplied VehicleState. If a value is
- *    null the assistant says it is unavailable and names the data source.
- *    It never invents a reading.
- *  - Known vehicle/media/navigation commands are answered locally; the
+ *  - Route, music, fuel and battery facts come ONLY from the supplied state. Nothing is invented.
+ *  - Known media/navigation commands are answered locally; the
  *    backend only calls Groq for general questions.
  */
 import {
-  WARNING_LABELS,
+  BATTERY_LOW,
+  FUEL_LOW,
+  KM_PER_LITRE,
+  TANK_LITRES,
+  fuelLeft,
   type AssistantMood,
+  type CarInputs,
   type InfotainmentCommand,
   type InfotainmentState,
   type NavigationState,
-  type VehicleState,
-  type WarningCode,
 } from "@cluster/shared";
 
-export const ASSISTANT_NAME = "Nova";
+export { assistantTools, readAction, SCREENS, type MusicKind, type AssistantAction } from "./actions";
+
+export const ASSISTANT_NAME = "NAVIX";
 
 export interface AssistantContext {
-  vehicle: VehicleState;
   navigation: NavigationState;
   infotainment: InfotainmentState;
+  inputs?: CarInputs;
 }
 
 export interface AssistantResponse {
@@ -37,57 +40,66 @@ export interface AssistantResponse {
     | { type: "volume"; volume: number }
     | { type: "whatsapp-reply"; contact: string; message: string }
     | { type: "open-url"; url: string; label: string };
-  dataSource: VehicleState["dataSource"];
 }
 
 const fmtDistance = (m: number | null) =>
   m === null ? null : m < 1000 ? `${Math.round(m)} metres` : `${(m / 1000).toFixed(1)} kilometres`;
 
-function unavailable(what: string, ctx: AssistantContext): AssistantResponse {
-  return {
-    text: `I can't report the ${what} right now — that data is unavailable (source: ${ctx.vehicle.dataSource}). I won't guess a reading.`,
-    source: "local",
-    mood: "warning",
-    dataSource: ctx.vehicle.dataSource,
-  };
+/** Returns null when no local intent matches (caller may try Groq). */
+const POLITE = /^(?:(?:hey|ok|navix|nova|please|can you|could you|i want to|i wanna)[\s,]+)*/;
+const QUICK = /^(?:play|pause|resume|stop|skip|next|previous)(?: (?:the|this|my))?(?: (?:music|song|track))?[.!]?$/;
+const COMMAND = /^(?:open|launch|start|play|pause|resume|stop|skip|set|turn|make|change|switch|send|tell|text|message|whatsapp|reply|respond|call|ring|answer|decline|end|take|go|drive|navigate|find|cancel|clear|read|show|put|record|raise|lower|increase|decrease|mute|use|move)\b/;
+/** True when the words ask for something to be done that needs understanding, not just a fact or a plain "pause". */
+export function wantsAction(raw: string): boolean {
+  const said = raw.toLowerCase().trim().replace(POLITE, "");
+  return COMMAND.test(said) && !QUICK.test(said);
 }
 
-/** Returns null when no local intent matches (caller may try Groq). */
+const ADDRESSED = /\b(?:reply|respond|message|text|whatsapp|send|tell|write)\s+(?:an?\s+)?(?:(?:message|reply|whatsapp|text)\s+)?(?:to\s+)?([\p{L}\p{M}]+)/iu;
+const NOT_A_NAME = /^(?:this|that|them|him|her|the|it|back|saying|say|i|i'm|im|we|yes|no|ok|okay|a|an|on|in|with|and|to|person|message|reply|please|my|me)$/i;
+/** The name in "reply to Sara…", or "" when nobody is named. A named person must never be swapped for the last sender. */
+export function namedPerson(raw: string): string {
+  const word = raw.match(ADDRESSED)?.[1] ?? "";
+  return NOT_A_NAME.test(word) ? "" : word;
+}
+
 export function handleLocalIntent(raw: string, ctx: AssistantContext): AssistantResponse | null {
   const msg = raw.toLowerCase().trim();
-  const v = ctx.vehicle;
   const local = (text: string, mood: AssistantMood = "happy", action?: AssistantResponse["action"]): AssistantResponse =>
-    ({ text, source: "local", mood, action, dataSource: v.dataSource });
+    ({ text, source: "local", mood, action });
 
-  if (/\b(fuel|petrol|diesel)\b/.test(msg)) {
-    if (v.fuelPercent === null) return unavailable("fuel level", ctx);
-    const src = v.dataSource === "simulated" ? " (simulated data)" : "";
-    return local(v.fuelPercent <= 20
-      ? `You're down to about ${v.fuelPercent}% fuel${src} — worth finding a pump soon.`
-      : `You've got around ${v.fuelPercent}% fuel remaining${src}. You're good to go!`);
-  }
-
-  if (/\b(battery|charge)\b/.test(msg)) {
-    if (v.batteryPercent === null) return unavailable("battery level", ctx);
-    const volts = v.batteryVoltage !== null ? `, system voltage about ${v.batteryVoltage.toFixed(1)} volts` : "";
-    return local(`Your battery is currently at about ${v.batteryPercent}%${volts}.`);
-  }
-
-  if (/\b(speed|fast|km\/h|kmph)\b/.test(msg)) {
-    return local(`You're travelling at about ${v.speedKmh} kilometres per hour.`);
-  }
-
-  if (/\b(next turn|navigation|navigate|directions?|where.*go|route)\b/.test(msg)) {
+  // "Navigate to Panaji" asks for something to be done, so it is left to the assistant's actions.
+  if (/\b(next turn|navigation|directions?|where (am i|are we) going|route)\b/.test(msg) && !/\b(to|clear|cancel|stop|end|forget|open)\b/.test(msg)) {
     const n = ctx.navigation;
     if (n.status === "arrived") return local(`You've arrived at ${n.destination}.`);
-    if (n.status === "idle") return local("Navigation isn't active right now. Set a destination and I'll guide you.");
+    if (n.status === "idle") return local(n.destination ? `You're going to ${n.destination}. I can show it on the map.` : "No destination is set. Type one on the Route screen or send it from the phone app.");
     const dist = fmtDistance(n.distanceToNextManeuver);
     return local(`Next up: ${n.currentInstruction}${dist ? ` in ${dist}` : ""}. Destination: ${n.destination}, roughly ${n.etaMinutes ?? "?"} minutes away.`);
   }
 
+  // "How much fuel is left?", but not "find a petrol pump" or "how is my phone battery".
+  const asksRange = /\b(how far can (i|we)|how (many|much) (more )?(km|kms|kilomet(er|re)s|lit(er|re)s)( (can|do|are)| (is )?left|$)|(my|the|driving|fuel|remaining) range|range (is )?left|distance (is )?left on)\b/.test(msg);
+  const asksLevel = asksRange || /\b(how much|how is|how's|level|left|low|status|check|enough|what|my)\b/.test(msg) || /^(fuel|battery)\W*$/.test(msg);
+  if (asksLevel && !/\b(pump|station|bunk|price|cost|phone|type|find|near(est|by)?|why|save|economy)\b/.test(msg)) {
+    const fuel = ctx.inputs?.fuel ?? null;
+    const battery = ctx.inputs?.battery ?? null;
+    const said: string[] = [];
+    let low = false;
+    if (asksRange || /\b(fuel|petrol|diesel|tank)\b/.test(msg)) {
+      low = fuel === null || fuel <= FUEL_LOW;
+      said.push(fuel === null ? "The fuel input isn't connected, so I can't tell." : `Fuel is at ${fuel}%, about ${fuelLeft(fuel).litres} litres. That's roughly ${fuelLeft(fuel).km} kilometres.${low ? " That's low, so fill up soon." : ""}`);
+    }
+    if (/\bbattery\b/.test(msg)) {
+      const weak = battery === null || battery < BATTERY_LOW;
+      low = low || weak;
+      said.push(battery === null ? "The battery input isn't connected, so I can't tell." : `The battery is at ${battery.toFixed(1)} volts.${weak ? " That's low." : ""}`);
+    }
+    if (said.length) return local(said.join(" "), low ? "warning" : "happy");
+  }
+
   // --- Phone-bridge actions: WhatsApp replies, open music/maps apps ---
-  // These are *prepared* by Nova and executed by the companion phone bridge
-  // (Android notification-reply for WhatsApp, deep links for apps). Nova
+  // These are *prepared* by NAVIX and executed by the companion phone bridge
+  // (Android notification-reply for WhatsApp, deep links for apps). NAVIX
   // never claims an action ran unless the bridge confirms it.
   const waPatterns = [
     /(?:reply|respond) to ([a-z][a-z ]*?)(?: saying|:)\s*(.+)$/,
@@ -106,7 +118,7 @@ export function handleLocalIntent(raw: string, ctx: AssistantContext): Assistant
         .trim();
       const message = m[2].trim();
       return local(
-        `Prepared a WhatsApp reply for ${contact}: "${message}". I'll hand it to your phone's reply bridge — it sends only when WhatsApp shows that conversation's notification reply action.`,
+        `Here's your reply to ${contact}: "${message}". It isn't sent until you confirm it.`,
         "happy",
         { type: "whatsapp-reply", contact, message },
       );
@@ -114,6 +126,7 @@ export function handleLocalIntent(raw: string, ctx: AssistantContext): Assistant
   }
 
   if (/\b(open|launch|start)\b.*\b(maps|google maps|navigation)\b/.test(msg)) {
+    if (!ctx.navigation.destination) return local("Set a destination first, then I can open the map.");
     const url = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(ctx.navigation.destination)}`;
     return local(`Opening Google Maps directions to ${ctx.navigation.destination}.`, "happy", {
       type: "open-url", url, label: "Google Maps",
@@ -136,6 +149,7 @@ export function handleLocalIntent(raw: string, ctx: AssistantContext): Assistant
   }
 
   if (/\b(play|pause|resume|stop)\b.*\bmusic\b|\bplay\b|\bpause\b/.test(msg) && /\b(music|song|track|pause|play|resume)\b/.test(msg)) {
+    if (!ctx.infotainment.trackTitle) return local("No music is connected to the car display yet.", "warning");
     const wantPause = /\b(pause|stop)\b/.test(msg);
     return local(
       wantPause ? "Paused." : `Playing ${ctx.infotainment.trackTitle}.`,
@@ -144,6 +158,7 @@ export function handleLocalIntent(raw: string, ctx: AssistantContext): Assistant
     );
   }
   if (/\b(next|previous|prev)\b.*\b(song|track)\b|\bskip\b/.test(msg)) {
+    if (!ctx.infotainment.trackTitle) return local("No music is connected to the car display yet.", "warning");
     const next = /\bnext|skip\b/.test(msg);
     return local(next ? "Skipping to the next track." : "Going back to the previous track.", "happy", next ? "next" : "previous");
   }
@@ -152,62 +167,50 @@ export function handleLocalIntent(raw: string, ctx: AssistantContext): Assistant
     const volume = Math.max(0, Math.min(100, parseInt(volMatch[1], 10)));
     return local(`Setting volume to ${volume}%.`, "happy", { type: "volume", volume });
   }
-  if (/\bvolume\b/.test(msg)) {
+  if (/\bvolume\b/.test(msg) && !/\b(set|to|up|down|turn|raise|lower|increase|decrease|mute)\b/.test(msg)) {
     return local(`Volume is at ${ctx.infotainment.volume}%.`);
   }
 
-  if (/\b(warning|warn|alert|mean|why)\b/.test(msg) || /\b(what.*wrong)\b/.test(msg)) {
-    if (v.warnings.length === 0) return local("No active warnings right now. Everything looks healthy.");
-    const names = v.warnings.map((w: WarningCode) => WARNING_LABELS[w]).join(", ");
-    const hint = v.warnings.includes("low-fuel")
-      ? " The low-fuel light means the tank is at 20% or less — refuel soon."
-      : v.warnings.includes("sensor-fault")
-        ? " A sensor fault means I can't trust the affected readings, so I'm showing them as unavailable."
-        : "";
-    return { ...local(`Active warnings: ${names}.${hint}`), mood: "warning" };
-  }
-
-  if (/\b(status|health|overview|report)\b/.test(msg)) {
-    const fuel = v.fuelPercent === null ? "unavailable" : `${v.fuelPercent}%`;
-    const batt = v.batteryPercent === null ? "unavailable" : `${v.batteryPercent}%`;
-    return local(`Status report — speed ${v.speedKmh} km/h, fuel ${fuel}, battery ${batt}, odometer ${v.odometerKm.toFixed(1)} km. Data source: ${v.dataSource}.`);
-  }
-
-  if (/\b(hello|hi|hey)\b/.test(msg)) {
-    return local(`Hey there, I'm ${ASSISTANT_NAME}. Ask me about fuel, battery, navigation or music.`);
+  if (/^(hello|hi|hey)[\s,!.]*(there|navix|nova)?[\s!.]*$/.test(msg)) {
+    return local(`Hey there, I'm ${ASSISTANT_NAME}. Tell me where to go, what to play or who to message.`);
   }
 
   return null;
 }
 
-export function buildGroqMessages(message: string, ctx: AssistantContext): { role: string; content: string }[] {
-  const v = ctx.vehicle;
+export type ChatTurn = { role: "user" | "assistant"; content: string };
+
+/** `history` is the chat so far, oldest first, so follow-up questions make sense. */
+export function buildGroqMessages(message: string, ctx: AssistantContext, history: ChatTurn[] = [], canAct = false): { role: string; content: string }[] {
   const facts = [
-    `speed=${v.speedKmh} km/h`,
-    `fuel=${v.fuelPercent === null ? "unavailable" : `${v.fuelPercent}%`}`,
-    `battery=${v.batteryPercent === null ? "unavailable" : `${v.batteryPercent}%`}`,
-    `warnings=${v.warnings.length ? v.warnings.join(",") : "none"}`,
-    `navigation=${ctx.navigation.currentInstruction} (in ${ctx.navigation.distanceToNextManeuver ?? "?"} m), destination=${ctx.navigation.destination}`,
-    `music=${ctx.infotainment.trackTitle} by ${ctx.infotainment.artist}, playing=${ctx.infotainment.isPlaying}`,
-    `dataSource=${v.dataSource}`,
+    ctx.navigation.status === "idle"
+      ? `navigation=no turn-by-turn directions, destination=${ctx.navigation.destination || "none"}`
+      : `navigation=${ctx.navigation.currentInstruction} (in ${ctx.navigation.distanceToNextManeuver ?? "?"} m), destination=${ctx.navigation.destination}`,
+    ctx.infotainment.trackTitle ? `music=${ctx.infotainment.trackTitle} by ${ctx.infotainment.artist}, playing=${ctx.infotainment.isPlaying}, volume=${ctx.infotainment.volume}%` : "music=none connected",
+    `fuel=${ctx.inputs?.fuel != null ? `${ctx.inputs.fuel}%, about ${fuelLeft(ctx.inputs.fuel).litres} litres, estimated range ${fuelLeft(ctx.inputs.fuel).km} km (assumes a ${TANK_LITRES} litre tank and ${KM_PER_LITRE} km per litre)` : "not connected"}`,
+    `car battery=${ctx.inputs?.battery != null ? `${ctx.inputs.battery} V` : "not connected"}`,
   ].join("; ");
   return [
     {
       role: "system",
       content:
-        `You are ${ASSISTANT_NAME}, a friendly in-car companion on a vehicle instrument cluster. ` +
-        `Keep answers to 1-3 short spoken-friendly sentences. Use ONLY these live facts and never invent readings: ${facts}. ` +
-        `If a fact is unavailable, say so plainly. Do not claim you performed an action unless told you did.`,
+        `You are ${ASSISTANT_NAME}, a friendly companion on a dashboard display that is linked to the driver's phone. ` +
+        `Keep answers to 1-3 short spoken-friendly sentences. For the route, music, fuel, range or battery, use ONLY these live facts and never invent anything: ${facts}. The display has no other sensors, so it can't know speed or anything else about the car. The range is only an estimate, so say "about". ` +
+        `If a fact is unavailable, say so plainly. ${canAct
+          ? "When the driver tells you to do something, call the matching tool every time, even if it was done before. Never write that you did it: the display reports the result. \"This person\", \"them\" or a plain \"reply\" without any name means whoever wrote last: use the contact 'latest' and don't ask who. If a name is given, always use that name. Keep names of people, songs and playlists exactly as given. If no tool fits, say you can't do that. You can never control the driving of the car."
+          : "You can only talk: never claim you performed an action."} ` +
+        `Answer everything else, such as places, general knowledge or car advice, helpfully from what you know. ` +
+        `You have no live information, so for today's weather, traffic, prices or news say you can't check. Plain text only, no markdown.`,
     },
+    ...history,
     { role: "user", content: message },
   ];
 }
 
 export function offlineFallback(): AssistantResponse {
   return {
-    text: "I'm offline right now, so I can only help with basic vehicle questions — try asking about fuel, battery, speed, the next turn, or music.",
+    text: "I'm offline right now, so I can only help with your route, music, fuel and battery.",
     source: "fallback",
     mood: "warning",
-    dataSource: "unavailable",
   };
 }

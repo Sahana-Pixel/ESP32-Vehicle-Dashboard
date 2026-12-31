@@ -38,6 +38,27 @@ export interface VehicleState {
   updatedAt: number;
 }
 
+/** The two analog inputs, read by an Arduino Uno on the Pi's USB. Null when nothing is wired to that input. */
+export interface CarInputs {
+  board: boolean;
+  /** 0..100 */
+  fuel: number | null;
+  /** Volts */
+  battery: number | null;
+}
+/** Percent, at or below which fuel is low. */
+export const FUEL_LOW = 15;
+/** The owner's assumptions, not measured: a 30 litre tank and 15 km to the litre. */
+export const TANK_LITRES = 30;
+export const KM_PER_LITRE = 15;
+/** Litres and kilometres left for a fuel level in percent. Always an estimate, so show it as one. */
+export const fuelLeft = (percent: number) => {
+  const litres = (percent / 100) * TANK_LITRES;
+  return { litres: Math.round(litres * 10) / 10, km: Math.round(litres * KM_PER_LITRE) };
+};
+/** Volts, below which a 12 V battery is nearly empty. */
+export const BATTERY_LOW = 11.8;
+
 export type Maneuver =
   | "depart"
   | "straight"
@@ -84,6 +105,8 @@ export interface AssistantMessage {
   text: string;
   /** Where the answer came from: local rules, Groq (server), or an offline fallback. */
   source?: "local" | "groq" | "fallback";
+  /** Holds someone's message, so it is never sent to the internet assistant. */
+  isPrivate?: boolean;
   at: number;
 }
 
