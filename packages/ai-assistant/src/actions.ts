@@ -8,7 +8,8 @@ const MUSIC_KINDS = ["any", "song", "artist", "album", "playlist"] as const;
 export type MusicKind = (typeof MUSIC_KINDS)[number];
 
 export type AssistantAction =
-  | { name: "navigate"; place: string }
+  | { name: "navigate"; place: string; from?: string }
+  | { name: "set_start"; place: string }
   | { name: "clear_destination" }
   | { name: "play_music"; query: string; kind: MusicKind; app: string }
   | { name: "pause_music" }
@@ -32,7 +33,8 @@ const tool = (name: AssistantAction["name"], description: string, properties: Re
   ({ type: "function", function: { name, description, parameters: { type: "object", properties, required } } });
 
 export const assistantTools = (themes: string[]) => [
-  tool("navigate", "Start directions to a place, with Google Maps on the phone.", { place: text("The place, as the driver named it") }),
+  tool("navigate", "Start directions to a place, with Google Maps on the phone.", { place: text("The place, as the driver named it"), from: text("Starting place, only if the driver named one") }, ["place"]),
+  tool("set_start", "Change where the route map on the car display starts from, when no destination is named.", { place: text("The starting place, as the driver named it") }),
   tool("clear_destination", "Forget the destination on the car display."),
   tool("play_music", "Play or resume music on the phone. Give a query only for something certain.", {
     query: text("Exact name of the song, artist, album or playlist"), kind: { type: "string", enum: MUSIC_KINDS }, app: text("Music app, only if named"),
@@ -43,7 +45,7 @@ export const assistantTools = (themes: string[]) => [
   tool("set_volume", "Set the phone's music volume.", { level: level("0 to 100") }),
   tool("set_speaker", "Choose where the phone's sound plays: the car's speaker or the phone's own.", { where: { type: "string", enum: ["car", "phone"] } }),
   tool("read_messages", "Show the newest messages from the phone."),
-  tool("send_message", "Send a WhatsApp message or reply. If the driver didn't say what to write, ask instead.", {
+  tool("send_message", "Prepare a WhatsApp message or reply. The display reads it out and asks the driver before anything is sent, so never ask for confirmation yourself. If the driver didn't say what to write, ask instead.", {
     contact: text("Name as spoken, or 'latest' for whoever wrote last"), text: text("The message, written as the driver would send it"),
   }),
   tool("voice_note", "Open someone's WhatsApp chat so the driver can record a voice note.", { contact: text("Name as spoken") }),
@@ -62,7 +64,8 @@ export function readAction(name: string, args: unknown, themes: string[]): Assis
   const num = (low: number) => (Number.isFinite(Number(a.level)) && a.level !== null && a.level !== "" ? Math.round(Math.min(100, Math.max(low, Number(a.level)))) : null);
   switch (name) {
     case "clear_destination": case "pause_music": case "next_song": case "previous_song": case "read_messages": return { name };
-    case "navigate": { const place = str("place", 120); return place ? { name, place } : null; }
+    case "navigate": { const place = str("place", 120); return place ? { name, place, from: str("from", 120) } : null; }
+    case "set_start": { const place = str("place", 120); return place ? { name, place } : null; }
     case "play_music": return { name, query: str("query", 80), kind: MUSIC_KINDS.find((k) => k === a.kind) ?? "any", app: str("app", 40) };
     case "set_volume": { const level = num(0); return level === null ? null : { name, level }; }
     case "set_speaker": return a.where === "car" || a.where === "phone" ? { name, where: a.where } : null;

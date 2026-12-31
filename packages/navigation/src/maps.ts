@@ -36,6 +36,14 @@ const WORDS: [RegExp, Maneuver | null][] = [
   [/\b(continue|straight|head)\b/, "straight"],
 ];
 
+const ASKING = /^(?:please\s+)?(?:(?:can|could) you\s+)?(?:(?:map|take|drive|bring|get|navigate|guide)(?:\s+me)?(?:\s+to)?|(?:(?:show|give)(?:\s+me)?\s+|get(?:\s+me)?\s+)?(?:the\s+)?(?:directions?|route|way|map)\s+(?:to|for|of)|(?:i\s+(?:want|need)\s+to\s+)?go(?:\s+to)?)\s+/i;
+
+/** The place in "map me to Goa" or "directions to Goa". A place said on its own is returned as it is. */
+export function placeIn(said: string): string {
+  const text = said.trim().replace(/[.?!]+$/, "");
+  return text.replace(ASKING, "").replace(/\s+please$/i, "").trim();
+}
+
 /** Google may reword its notification at any time, so anything not understood is shown as it was written. */
 export function readMapsNotification(n: MapsNotification): Guidance | null {
   const lines = [n.title, n.text].map((l) => l.trim()).filter(Boolean);

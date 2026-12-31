@@ -4,7 +4,7 @@
  * routing provider) and push them to the cluster via BLE/backend; this
  * package is the deterministic stand-in used until that integration exists.
  */
-export { readMapsNotification, type Guidance, type MapsNotification } from "./maps";
+export { placeIn, readMapsNotification, type Guidance, type MapsNotification } from "./maps";
 import type { Maneuver, NavigationState } from "@cluster/shared";
 
 interface RouteLeg {

@@ -63,6 +63,17 @@ export function namedPerson(raw: string): string {
   return NOT_A_NAME.test(word) ? "" : word;
 }
 
+const YES = /\b(?:yes|yeah|yep|yup|haan|sure|okay|ok|send|confirm|correct|go ahead|do it)\b/g;
+const NO = /\b(?:no|nope|nah|don'?t|do not|cancel|stop|never ?mind|wait)\b/g;
+const FILLER = /\b(?:please|navix|it|now|that|the|message|send|to|them|him|her)\b/g;
+/** The answer to "Shall I send it?". Null unless every word fits, so nothing is sent on a guess. */
+export function yesOrNo(raw: string): "yes" | "no" | null {
+  const said = raw.toLowerCase().replace(/’/g, "'");
+  const answer = said.search(NO) >= 0 ? "no" : said.search(YES) >= 0 ? "yes" : null;
+  const left = said.replace(answer === "no" ? NO : YES, " ").replace(FILLER, " ").replace(/[^\p{L}\p{N}]/gu, "");
+  return left ? null : answer;
+}
+
 export function handleLocalIntent(raw: string, ctx: AssistantContext): AssistantResponse | null {
   const msg = raw.toLowerCase().trim();
   const local = (text: string, mood: AssistantMood = "happy", action?: AssistantResponse["action"]): AssistantResponse =>
