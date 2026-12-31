@@ -83,7 +83,7 @@ export function handleLocalIntent(raw: string, ctx: AssistantContext): Assistant
   if (/\b(next turn|navigation|directions?|where (am i|are we) going|route)\b/.test(msg) && !/\b(to|clear|cancel|stop|end|forget|open)\b/.test(msg)) {
     const n = ctx.navigation;
     if (n.status === "arrived") return local(`You've arrived at ${n.destination}.`);
-    if (n.status === "idle") return local(n.destination ? `You're going to ${n.destination}. I can show it on the map.` : "No destination is set. Type one on the Route screen or send it from the phone app.");
+    if (n.status === "idle") return local(n.destination ? `You're going to ${n.destination}.` : "No destination is set. Type one on the Route screen or send it from the phone app.");
     const dist = fmtDistance(n.distanceToNextManeuver);
     return local(`Next up: ${n.currentInstruction}${dist ? ` in ${dist}` : ""}. Destination: ${n.destination}, roughly ${n.etaMinutes ?? "?"} minutes away.`);
   }

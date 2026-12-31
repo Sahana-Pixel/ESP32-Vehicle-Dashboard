@@ -171,14 +171,9 @@ button, .file { touch-action: manipulation; }
 .slider input::-webkit-slider-runnable-track { border-radius: 5px; }
 .code { font-size: 34px; letter-spacing: 3px; }
 .settings .facts div { padding: 10px 0 8px; }
-.trip-from { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.trip-from p { flex: 1; min-width: 0; }
-.trip-from strong, .trip-from span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.2; }
-.trip-from strong { font-size: 24px; }
-.trip-from span { color: var(--muted); font-size: 16px; font-weight: 600; }
-.trip-from button { flex: none; height: 56px; padding: 2px 14px 0; border-radius: 16px; background: var(--panel); font-weight: 600; }
-.trip-from .mic { width: 56px; padding: 0; display: grid; place-items: center; background: var(--ink); color: var(--bg); }
-.trip-from .mic.live { background: var(--mark); color: var(--deep); }
+.trip div { padding: 18px 0 16px; }
+.trip div:first-child { border-top: 0; }
+.trip dd { font-size: 26px; line-height: 1.2; }
 
 /* Press: quick squash, springy release. */
 .kiosk button:not(.turn), .file { transition: transform var(--release) var(--spring); }

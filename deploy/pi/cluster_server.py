@@ -80,26 +80,19 @@ class Phone:
 
     def clear(self):
         with self.lock:
-            self.data = {"nav": None, "where": None, "icon": "", "media": None, "call": None, "players": []}
+            self.data = {"nav": None, "icon": "", "media": None, "call": None, "players": []}
             self.messages, self.results = [], collections.deque(maxlen=10)
             self.waiting = collections.deque(maxlen=10)
 
     def update(self, body):
         """One packet from the phone app. False if it is not one we know."""
-        kind = next((k for k in ("nav", "where", "icon", "media", "players", "message", "gone", "call", "done") if k in body), None)
+        kind = next((k for k in ("nav", "icon", "media", "players", "message", "gone", "call", "done") if k in body), None)
         value = body.get(kind)
         if kind is None or (kind not in ("icon", "gone") and value is not None and not isinstance(value, dict)):
             return False
         with self.lock:
             if kind == "nav":
                 self.data["nav"] = value and {k: words(value.get(k), 160) for k in ("title", "text", "sub")}
-                if not value:
-                    self.data["where"] = None
-            elif kind == "where":
-                lat, lng = (value or {}).get("lat"), (value or {}).get("lng")
-                if number(lat, -90, 90) is not None and number(lng, -180, 180) is not None and abs(lat) <= 90 and abs(lng) <= 180:
-                    # Four decimals is about 11 metres, enough to draw a route from.
-                    self.data["where"] = {"lat": round(lat, 4), "lng": round(lng, 4)}
             elif kind == "icon":
                 self.data["icon"] = value if isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9+/=]{384}", value) else ""
             elif kind == "media":

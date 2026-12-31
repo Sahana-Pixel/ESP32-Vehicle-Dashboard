@@ -248,30 +248,6 @@ export default function App() {
   const linkNow = useRef(link);
   linkNow.current = link;
   const apps = demo ? null : link.apps ?? null;
-  // The display has no GPS. The route starts where the phone is, or else from a place the driver gives, kept for next time.
-  const [mapFrom, setMapFrom] = useState(() => localStorage.getItem("clusterMapFrom") ?? "");
-  const [fromDraft, setFromDraft] = useState(mapFrom);
-  const [editFrom, setEditFrom] = useState(false);
-  // True when the driver chose a start for this trip, which then wins over the phone's own place.
-  const [fromPicked, setFromPicked] = useState(false);
-  const here = apps?.where ?? null;
-  const [drawnFrom, setDrawnFrom] = useState<{ lat: number; lng: number; at: number } | null>(null);
-  // Drawing the map again takes a moment, so it waits for a real move.
-  useEffect(() => {
-    if (!here) { setDrawnFrom(null); return; }
-    setDrawnFrom((old) => {
-      if (!old) return { ...here, at: Date.now() };
-      const north = (here.lat - old.lat) * 111;
-      const east = (here.lng - old.lng) * 111 * Math.cos((here.lat * Math.PI) / 180);
-      return Math.hypot(north, east) > 0.3 && Date.now() - old.at > 30000 ? { ...here, at: Date.now() } : old;
-    });
-  }, [here?.lat, here?.lng]);
-  const live = drawnFrom && !fromPicked ? `${drawnFrom.lat},${drawnFrom.lng}` : "";
-  const mapStart = live || mapFrom;
-  useEffect(() => { localStorage.setItem("clusterMapFrom", mapFrom); }, [mapFrom]);
-  const routeMap = mapStart
-    ? `https://maps.google.com/maps?saddr=${encodeURIComponent(mapStart)}&daddr=${encodeURIComponent(mapDest)}&output=embed`
-    : `https://maps.google.com/maps?q=${encodeURIComponent(mapDest)}&output=embed`;
   // Turns come from Google Maps on the phone. Without it only the destination is known.
   const guide = useMemo(() => (apps?.nav ? readMapsNotification(apps.nav) : null), [apps?.nav?.title, apps?.nav?.text, apps?.nav?.sub]);
   const navigation: NavigationState = demo ? navRef.current!.snapshot() : guide ? {
@@ -304,7 +280,6 @@ export default function App() {
   const [splash, setSplash] = useState(() => sessionStorage.getItem("clusterSplash") !== "1");
   useEffect(() => { sessionStorage.setItem("clusterSplash", "1"); }, []);
   const [netOn, setNetOn] = useState(() => navigator.onLine);
-  const showRoute = Boolean(mapDest && mapStart && !editFrom && netOn);
   useEffect(() => {
     const sync = () => setNetOn(navigator.onLine);
     window.addEventListener("online", sync);
@@ -479,18 +454,8 @@ export default function App() {
       case "navigate":
         setMapDest(a.place);
         setMapDraft(a.place);
-        if (a.from) { setMapFrom(a.from); setFromDraft(a.from); }
-        setFromPicked(Boolean(a.from));
-        setEditFrom(false);
         setScreen("navigation");
         return onPhone({ do: "navigate", place: a.place }, `Google Maps is starting directions to ${a.place} on your phone.`, `${a.place} is on the Route screen, but Google Maps didn't start.`);
-      case "set_start":
-        setMapFrom(a.place);
-        setFromPicked(true);
-        setFromDraft(a.place);
-        setEditFrom(false);
-        setScreen("navigation");
-        return { ok: true, text: `The route map now starts from ${a.place}.` };
       case "clear_destination":
         setMapDest("");
         setMapDraft("");
@@ -607,12 +572,8 @@ export default function App() {
         const reply = (await res.json()) as { text?: string; error?: string; calls?: { name: string; args: unknown }[] };
         if (reply.calls?.length) {
           let asking = false;
-          let start = "";
           for (const call of reply.calls) {
             const action = readAction(call.name, call.args, themeNames);
-            if (action?.name === "set_start") start = action.place;
-            // A start and a destination can come as two steps of one trip.
-            else if (action?.name === "navigate") action.from ||= start;
             if (action?.name === "send_message") {
               if (asking) { answers.push({ ok: false, text: "I'll do one message at a time. Ask me for the next one after this." }); continue; }
               asking = true;
@@ -842,7 +803,7 @@ export default function App() {
                   <NovaFace mood={mapDest ? "happy" : face} size={232} />
                   <span className="turn-copy">
                     <strong>{mapDest || "Where to?"}</strong>
-                    <span>{mapDest ? "Tap to see it on the map" : "Tap to choose a place, or send one from your phone"}</span>
+                    <span>{mapDest ? "Tap to see your route" : "Tap to choose a place, or send one from your phone"}</span>
                   </span>
                 </button>
               )}
@@ -904,22 +865,7 @@ export default function App() {
                 <span>{guide ? guide.instruction : mapDest || "Choose where you want to go"}</span>
               </section>
               <section className="side">
-                {showRoute ? (
-                  <div className="trip-from">
-                    {isKiosk && link.phone && (
-                      <button className={`mic ${mood === "listening" ? "live" : ""}`} onClick={() => void sayPlace()} aria-label="Say another place">
-                        <Icon name="mic" size={26} stroke={2.2} />
-                      </button>
-                    )}
-                    <p>
-                      <strong>{mood === "listening" ? "Say a place" : mapDest}</strong>
-                      <span>{guide?.summary || (live ? "From where you are" : `From ${mapFrom}`)}</span>
-                    </p>
-                    {drawnFrom && fromPicked
-                      ? <button onClick={() => setFromPicked(false)}>From here</button>
-                      : <button onClick={() => { setFromDraft(mapFrom); setEditFrom(true); }}>Change start</button>}
-                  </div>
-                ) : isKiosk ? link.phone && (
+                {isKiosk ? link.phone && (
                   <button className={`talk wide ${mood === "listening" ? "live" : ""}`} onClick={() => void sayPlace()}>
                     <Icon name="mic" size={24} stroke={2.2} />
                     {mood === "listening" ? "Listening" : guide || mapDest ? "Say another place" : "Say a place"}
@@ -930,24 +876,17 @@ export default function App() {
                     <button type="submit">Find</button>
                   </form>
                 )}
-                {guide && !showRoute && <p className="summary">{guide.summary || "Directions from Google Maps"}</p>}
-                {!mapDest || !netOn ? (
-                  <div className="empty">
-                    <NovaFace mood="sleepy" size={150} />
-                    <p>{mapDest ? "The map needs internet." : guide ? "Following Google Maps on your phone. Say the place to see the route here." : link.phone ? "Say a place here, or start a route in Google Maps on your phone." : "Connect your phone to get directions."}</p>
-                  </div>
+                {guide ? (
+                  <dl className="facts trip">
+                    {mapDest && <div><dt>Going to</dt><dd>{mapDest}</dd></div>}
+                    {guide.summary && <div><dt>Trip</dt><dd>{guide.summary}</dd></div>}
+                    {link.inputs?.fuel != null && <div><dt>Fuel left for</dt><dd>~{fuelLeft(link.inputs.fuel).km} km</dd></div>}
+                  </dl>
                 ) : (
-                  <div className="map">
-                    {!showRoute && (
-                      <form className="line-form" onSubmit={(ev) => { ev.preventDefault(); setMapFrom(fromDraft.trim()); setFromPicked(Boolean(fromDraft.trim())); setEditFrom(false); }}>
-                        <input value={fromDraft} onChange={(ev) => setFromDraft(ev.target.value)} placeholder="Starting from?" aria-label="Starting place" data-enter="Show" />
-                        <button type="submit">Show</button>
-                      </form>
-                    )}
-                    <iframe title={`Route to ${mapDest}`} src={routeMap} sandbox="allow-scripts allow-same-origin" referrerPolicy="no-referrer-when-downgrade" />
-                    {!guide && (link.phone
-                      ? <button className="start" onClick={() => void tell({ do: "navigate", place: mapDest }, "Google Maps is starting on your phone.")}>Start the trip</button>
-                      : <p className="hint">Connect your phone for turn-by-turn directions.</p>)}
+                  <div className="empty">
+                    <NovaFace mood={mapDest ? "happy" : "sleepy"} size={150} />
+                    <p>{!link.phone ? "Connect your phone to get directions." : mapDest ? "Google Maps isn't giving directions yet." : "Say a place here, or start a route in Google Maps on your phone."}</p>
+                    {mapDest && link.phone && <button onClick={() => void tell({ do: "navigate", place: mapDest }, "Google Maps is starting on your phone.")}>Start directions</button>}
                   </div>
                 )}
               </section>
