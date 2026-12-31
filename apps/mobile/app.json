@@ -1,19 +1,63 @@
 {
   "expo": {
-    "name": "Smart Cluster Companion",
+    "name": "Car Display",
     "slug": "smart-cluster-companion",
-    "version": "0.1.0",
+    "version": "0.5.0",
     "orientation": "portrait",
     "scheme": "smartcluster",
-    "platforms": ["android"],
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#17191b",
+    "icon": "./assets/icon.png",
+    "platforms": [
+      "android",
+      "ios"
+    ],
     "android": {
       "package": "com.smartcluster.companion",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive.png",
+        "backgroundColor": "#0a6148"
+      },
       "permissions": [
-        "BLUETOOTH_SCAN",
-        "BLUETOOTH_CONNECT",
-        "ACCESS_FINE_LOCATION"
+        "android.permission.BLUETOOTH",
+        "android.permission.BLUETOOTH_ADMIN",
+        "android.permission.BLUETOOTH_CONNECT"
       ]
     },
-    "plugins": []
+    "ios": {
+      "bundleIdentifier": "com.smartcluster.companion"
+    },
+    "plugins": [
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/adaptive.png",
+          "backgroundColor": "#0a6148",
+          "imageWidth": 260
+        }
+      ],
+      [
+        "react-native-ble-plx",
+        {
+          "neverForLocation": true,
+          "bluetoothAlwaysPermission": "Connects to your car display."
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "5c080d9e-fffa-4994-b482-6841ce165d52"
+      }
+    },
+    "owner": "tekno123",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/5c080d9e-fffa-4994-b482-6841ce165d52",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    }
   }
 }

@@ -1,14 +1,5 @@
 {
-  "compilerOptions": {
-    "target": "ES2022",
-    "lib": ["ES2022", "DOM"],
-    "module": "ESNext",
-    "moduleResolution": "bundler",
-    "jsx": "react-native",
-    "strict": true,
-    "skipLibCheck": true,
-    "noEmit": true,
-    "types": ["react", "react-native"]
-  },
-  "include": ["App.tsx", "src"]
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": { "strict": true, "noEmit": true },
+  "include": ["index.ts", "App.tsx", "src"]
 }

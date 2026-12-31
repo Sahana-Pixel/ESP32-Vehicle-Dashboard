@@ -8,3 +8,9 @@ out/
 .DS_Store
 __pycache__/
 *.tsbuildinfo
+
+deploy/pi/phone-code
+.expo/
+expo-env.d.ts
+apps/mobile/android/
+apps/mobile/ios/
