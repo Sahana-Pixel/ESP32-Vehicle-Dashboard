@@ -261,7 +261,7 @@ For a Pi that already holds data: skip section 1. Everything lives in `~/car-dis
 
 1. On the laptop, build the dashboard: `pnpm --filter @cluster/dashboard exec vite build`
 2. Copy `apps/dashboard/dist/*` to `~/car-display/app/` and `deploy/pi/*` to `~/car-display/`
-3. On the Pi: `cluster start | stop | restart | status | enable | disable` (`enable` opens it at boot)
+3. On the Pi: `cluster start | stop | restart | status | enable | disable` (`enable` opens it at boot). `cluster icon` puts a NAVIX icon on the desktop and in the menu, to open it again after closing it (copy `navix.png` next to `cluster` first)
    - `cluster margin 39 37` sets the empty border (sides, then top and bottom) for the whole Pi screen, desktop included. 39 37 is about 0.5 cm on the 5-inch panel. It is applied again at every login.
    - `cluster size 848x480` or `640x480` changes the screen mode.
 

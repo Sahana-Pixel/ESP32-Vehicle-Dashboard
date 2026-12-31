@@ -1,6 +1,7 @@
 #!/bin/bash
 # Car display control: cluster start | stop | restart | status | enable | disable
 #   cluster size 848x480|640x480   cluster margin <sides> <top-and-bottom>   (whole screen)
+#   cluster icon    (puts NAVIX on the desktop and in the menu)
 #   cluster touch   (press five circles to line touch up with the picture)
 DIR="$HOME/car-display"
 PORT=8765
@@ -36,10 +37,17 @@ fit_touch() {
     echo "Could not align the touch panel."
 }
 
+# Bluetooth links outlive our program, and a phone then holds on to a dead one. A restart drops them all,
+# sound too, and gives our service the same numbers every time, which paired phones remember.
+fresh_bluetooth() {
+  sudo -n systemctl restart bluetooth 2>/dev/null || echo "Could not restart Bluetooth."
+}
+
 start() {
   if running; then echo "Car display is already running."; return 0; fi
   if [ ! -f "$DIR/app/index.html" ]; then echo "Dashboard files are missing in $DIR/app"; return 1; fi
   if ! pgrep -f "$DIR/cluster_server.py" >/dev/null; then
+    fresh_bluetooth
     setsid python3 "$DIR/cluster_server.py" >"$DIR/server.log" 2>&1 </dev/null &
   fi
   for _ in $(seq 1 40); do
@@ -59,9 +67,18 @@ stop() {
   pkill -f -- "--user-data-dir=$PROFILE"
   for _ in $(seq 1 10); do running || break; sleep 0.5; done
   running && pkill -9 -f -- "--user-data-dir=$PROFILE"
-  pkill -f "$DIR/cluster_server.py"
+  pkill -f "$DIR/cluster_server.py" && fresh_bluetooth
   xset s on +dpms 2>/dev/null
   echo "Car display closed."
+}
+
+# A NAVIX icon on the desktop and in the menu, to open it again after closing it.
+shortcuts() {
+  local menu="$HOME/.local/share/applications/car-display.desktop"
+  mkdir -p "$(dirname "$menu")" "$HOME/Desktop"
+  printf '[Desktop Entry]\nType=Application\nName=NAVIX\nIcon=%s/navix.png\nCategories=Utility;\nTerminal=false\nExec=%s/cluster start\n' "$DIR" "$DIR" >"$menu"
+  # A link to the menu entry opens at once. A copy of it would ask what to do with the file.
+  printf '[Desktop Entry]\nType=Link\nName=NAVIX\nIcon=%s/navix.png\nURL=%s\n' "$DIR" "$menu" >"$HOME/Desktop/navix.desktop"
 }
 
 case "$1" in
@@ -78,15 +95,15 @@ case "$1" in
     if ! [[ "$2" =~ ^([0-9]{1,2}|100)$ && "$3" =~ ^([0-9]{1,2}|100)$ ]]; then echo "Use: cluster margin 39 37 (each 0 to 100)"; exit 1; fi
     MX="$2"; MY="$3"; echo "$MX $MY" >"$DIR/margin"; fit_screen ;;
   screen) fit_screen ;;
+  icon) shortcuts; echo "NAVIX is on the desktop and in the menu." ;;
   touch) python3 -u "$DIR/cluster_touch.py" && fit_touch ;;
   enable)
     mkdir -p "$(dirname "$AUTOSTART")"
     printf '[Desktop Entry]\nType=Application\nName=Car Display\nExec=%s/cluster start\n' "$DIR" >"$AUTOSTART"
     # Separate entry, so the desktop keeps its size and margin even with the car display disabled.
     printf '[Desktop Entry]\nType=Application\nName=Screen Size\nExec=%s/cluster screen\n' "$DIR" >"$(dirname "$AUTOSTART")/car-display-screen.desktop"
-    mkdir -p "$HOME/.local/share/applications"
-    printf '[Desktop Entry]\nType=Application\nName=Car Display\nIcon=applications-internet\nCategories=Utility;\nExec=%s/cluster start\n' "$DIR" >"$HOME/.local/share/applications/car-display.desktop"
+    shortcuts
     echo "Car display will open at boot." ;;
   disable) rm -f "$AUTOSTART"; echo "Car display will no longer open at boot." ;;
-  *) echo "Usage: cluster start|stop|restart|status|enable|disable|size|margin|touch"; exit 1 ;;
+  *) echo "Usage: cluster start|stop|restart|status|enable|disable|size|margin|icon|touch"; exit 1 ;;
 esac
