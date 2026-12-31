@@ -37,6 +37,7 @@ static BLECharacteristic *makeChar(BLEService *svc, const char *uuid, uint32_t p
 
 void bleGattInit() {
   BLEDevice::init(DEVICE_NAME);
+  BLEDevice::setMTU(517); // the default 23 cuts the JSON off after 20 bytes
   server = BLEDevice::createServer();
   server->setCallbacks(new ServerCallbacks());
 
@@ -71,30 +72,21 @@ bool bleConnected() { return connectedFlag; }
 void bleGattUpdate(const SensorReadings &r, uint32_t odometerTenthsKm) {
   if (!connectedFlag || vehicleChar == nullptr) return;
   char buf[384];
-  // Small JSON packet, protocol v1 — matches decodeVehicleState() in
-  // packages/ble-protocol. nulls are emitted for an invalid sensor channel.
+  // Small JSON packet, protocol v1, matches decodeVehicleState() in
+  // packages/ble-protocol. A channel without a calibrated sensor is null, never 0.
+  char fuel[8] = "null", volts[8] = "null";
+  if (USE_MOCK_SENSORS || (FUEL_CALIBRATION.calibrated && !r.sensorFault)) snprintf(fuel, sizeof(fuel), "%.0f", (double)r.fuelPercent);
+  if (USE_MOCK_SENSORS || (BATTERY_CALIBRATION.calibrated && !r.sensorFault)) snprintf(volts, sizeof(volts), "%.1f", (double)r.batteryVoltage);
   snprintf(buf, sizeof(buf),
-    "{\"v\":1,\"speedKmh\":%.0f,\"fuelPercent\":%s,\"batteryPercent\":null,\"batteryVoltage\":%s,"
+    "{\"v\":1,\"speedKmh\":%.0f,\"fuelPercent\":%s,\"batteryPercent\":%s,\"batteryVoltage\":%s,"
     "\"odometerKm\":%.1f,\"gear\":\"D\",\"ignitionOn\":true,\"bleConnected\":true,"
     "\"warnings\":[%s],\"dataSource\":\"%s\",\"updatedAt\":%lu}",
-    (double)r.speedKmh,
-    r.sensorFault ? "null" : "0", // fuel % needs calibration; see sensors.cpp note
-    r.sensorFault ? "null" : "0",
+    USE_MOCK_SENSORS ? (double)r.speedKmh : 0.0, // no speed sensor exists yet
+    fuel, USE_MOCK_SENSORS ? "82" : "null", volts,
     odometerTenthsKm / 10.0,
     r.sensorFault ? "\"sensor-fault\"" : "",
     USE_MOCK_SENSORS ? "simulated" : "esp32",
     (unsigned long)millis());
-  // NOTE: fuelPercent/batteryVoltage are real-calibrated fields once
-  // config.h calibrations are measured; until then mock mode supplies demo
-  // values through the same packet shape with dataSource="simulated".
-  if (USE_MOCK_SENSORS) {
-    snprintf(buf, sizeof(buf),
-      "{\"v\":1,\"speedKmh\":%.0f,\"fuelPercent\":%.0f,\"batteryPercent\":82,\"batteryVoltage\":%.1f,"
-      "\"odometerKm\":%.1f,\"gear\":\"D\",\"ignitionOn\":true,\"bleConnected\":true,"
-      "\"warnings\":[],\"dataSource\":\"simulated\",\"updatedAt\":%lu}",
-      (double)r.speedKmh, (double)r.fuelPercent, (double)r.batteryVoltage,
-      odometerTenthsKm / 10.0, (unsigned long)millis());
-  }
   vehicleChar->setValue(buf);
   vehicleChar->notify();
   statusChar->setValue(r.sensorFault ? "sensor-fault" : "ok");

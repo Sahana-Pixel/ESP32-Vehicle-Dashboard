@@ -8,9 +8,9 @@
 // measured references before trusting fuel%/voltage output.
 // ---------------------------------------------------------------------------
 
-// Set true until real sensors are wired: firmware reports clearly-labelled
-// demo values instead of reading floating ADC pins.
-static const bool USE_MOCK_SENSORS = true;
+// False: a channel reports null until its calibration below is measured and
+// marked true. True sends made-up values for demos, labelled "simulated".
+static const bool USE_MOCK_SENSORS = false;
 
 // Analog input pins (ADC1 — usable with WiFi/BLE). Legacy sketch used these.
 static const int PIN_FUEL = 34;

@@ -1,0 +1,6 @@
+# Goes in ~/.config/pulse/default.pa on the Pi: the usual sound setup, but Bluetooth is for media only.
+# Without a microphone here, a call sent to the Pi would leave the other person hearing nothing.
+.include /etc/pulse/default.pa
+.nofail
+unload-module module-bluetooth-discover
+load-module module-bluetooth-discover headset=ofono

@@ -16,7 +16,7 @@
 
 static uint32_t lastSensorMs = 0;
 static uint32_t lastNotifyMs = 0;
-static uint32_t odometerTenthsKm = 124806; // demo starting odometer (tenths of km)
+static uint32_t odometerTenthsKm = 0; // distance since power-on (tenths of km)
 static SensorReadings readings = {0, 0, 0, false};
 
 void setup() {
@@ -40,8 +40,8 @@ void loop() {
   if (now - lastSensorMs >= SENSOR_PERIOD_MS) {
     lastSensorMs = now;
     readings = readSensors();
-    // Integrate odometer from speed (km/h * s -> tenths of km).
-    odometerTenthsKm += (uint32_t)(readings.speedKmh * (SENSOR_PERIOD_MS / 1000.0f) * 100.0f / 3600.0f * 10.0f);
+    // Demo only until a speed sensor exists: integrate odometer from speed (km/h * s -> tenths of km).
+    if (USE_MOCK_SENSORS) odometerTenthsKm += (uint32_t)(readings.speedKmh * (SENSOR_PERIOD_MS / 1000.0f) * 100.0f / 3600.0f * 10.0f);
     Serial.printf("[sensors] fuel=%.1f%% batt=%.2fV speed=%.0f km/h fault=%d ble=%d\n",
                   readings.fuelPercent, readings.batteryVoltage, readings.speedKmh,
                   readings.sensorFault ? 1 : 0, bleConnected() ? 1 : 0);

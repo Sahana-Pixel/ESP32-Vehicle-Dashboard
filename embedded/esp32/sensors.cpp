@@ -60,6 +60,7 @@ SensorReadings readSensors() {
   // UNCALIBRATED caveat as the other channels.
   r.speedKmh = filteredSpeedRaw / (float)ADC_MAX_COUNTS * 200.0f;
   // Rail-stuck ADC counts usually mean a disconnected/shorted input.
-  r.sensorFault = (fuelRaw <= 2 || battRaw <= 2);
+  // Only a calibrated channel can fail: the others have no sensor yet.
+  r.sensorFault = (FUEL_CALIBRATION.calibrated && fuelRaw <= 2) || (BATTERY_CALIBRATION.calibrated && battRaw <= 2);
   return r;
 }
