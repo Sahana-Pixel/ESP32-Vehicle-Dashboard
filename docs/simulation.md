@@ -11,7 +11,7 @@ Three layers, honestly labelled:
 |---|---|---|
 | Dashboard | http://localhost:5173 | The real cluster UI |
 | Simulator panel | http://localhost:5174 | Sliders/buttons: speed, fuel, battery, ignition, sensor failure, BLE drop, low-fuel/low-battery scenarios, navigation advance/reset |
-| Backend | http://localhost:8080 | Next.js API + Groq proxy (Nova) |
+| Backend | http://localhost:8080 | Next.js API + Groq proxy (NAVIX) |
 
 Run everything: `pnpm dev` (or individually: `pnpm dev:dashboard`,
 `pnpm dev:simulator`, `pnpm dev:backend`).
@@ -28,7 +28,7 @@ identical encode/decode + listener path as real BLE, used by the mobile mock
 client and available for tests/fault injection (`simulateDrop()`).
 Mode switching is in-dashboard (Settings → Data mode): **Simulation / ESP32 /
 Raspberry Pi / Unavailable** — ESP32/Pi modes change the labelled source;
-Unavailable blanks readings and Nova reports them unavailable.
+Unavailable blanks readings and NAVIX reports them unavailable.
 
 ## 2. ESP32 simulation — Wokwi
 
@@ -60,7 +60,7 @@ Unavailable blanks readings and Nova reports them unavailable.
 
 ## 4. Testing AI interactions in simulation
 
-1. Simulator: set fuel 15% → ask Nova "How much fuel?" → expects low-fuel phrasing.
+1. Simulator: set fuel 15% → ask NAVIX "How much fuel?" → expects low-fuel phrasing.
 2. Toggle sensor failure → ask again → expects "unavailable (source: simulated)", never a number.
 3. Kill backend (or remove key) → general question → graceful offline fallback text.
 4. Restore backend + key + internet → general question → answer labelled `groq`;

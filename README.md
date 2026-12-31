@@ -4,7 +4,7 @@ A production-shaped prototype developed under the **Visteon student project
 initiative** (final demo: Visteon Regional Office, Goa). It combines a premium
 digital instrument cluster, vehicle monitoring, BLE connectivity to an Android
 companion app, turn-by-turn navigation relay to the display, infotainment
-control (Bluetooth Classic A2DP audio from the Pi), and **Nova** — a Groq-powered
+control (Bluetooth Classic A2DP audio from the Pi), and **NAVIX** — a Groq-powered
 in-car assistant with a dedicated character — on a Raspberry Pi 4 with a
 5-inch 800×480 touchscreen. Everything also runs hardware-free in simulation.
 
@@ -27,7 +27,7 @@ packages/
   ble-protocol/ BLE GATT UUIDs, JSON packets, MockBleTransport
   vehicle-core/ Deterministic vehicle simulator engine
   navigation/   Simulated route engine
-  ai-assistant/ Nova: local intents (no invented readings) + Groq prompt builder
+  ai-assistant/ NAVIX: local intents (no invented readings) + Groq prompt builder
 embedded/esp32/ Modular ESP32 firmware (sensors + BLE GATT server)
 docs/           Pi / ESP32 / simulation / architecture / testing guides
 simulators/     Simulator matrix (Wokwi, QEMU/Renode honesty notes)
@@ -50,7 +50,7 @@ pnpm dev         # backend :8080 · dashboard :5173 · simulator :5174
 
 Open dashboard http://localhost:5173 and simulator http://localhost:5174 in
 another window: move sliders, trigger low-fuel / sensor-failure / BLE-drop
-scenarios, ask Nova about fuel, battery, the next turn or music.
+scenarios, ask NAVIX about fuel, battery, the next turn or music.
 
 **NPM alternative:** each workspace package has plain npm scripts, and the apps
 can be run individually with `npm --prefix apps/dashboard run dev` etc. after a
@@ -76,7 +76,7 @@ Production builds are **owner-run** by project policy — no root build script:
 | Variable | Where | Notes |
 |---|---|---|
 | `GROQ_API_KEY` | `apps/backend/.env.local` (local/Pi) **or** Vercel env vars | Server-only. Never `NEXT_PUBLIC_`, never in dashboard/mobile code, never committed (git-ignored). |
-| `GROQ_MODEL` | same | Default `llama-3.3-70b-versatile` |
+| `GROQ_MODEL` | same | Default `openai/gpt-oss-120b` |
 | `VITE_BACKEND_URL` | dashboard build env / Settings screen | Defaults to `http://localhost:8080`; point at the Vercel URL once deployed |
 
 ## Hardware status (honest)
@@ -86,7 +86,7 @@ Production builds are **owner-run** by project policy — no root build script:
 | Pi 4 + Waveshare 800×480 display | Boots Raspberry Pi OS (photo-confirmed). Touch (XPT2046/SPI), kiosk autostart: guide steps 3–4, pending bench verification |
 | BT speaker audio (A2DP) | Pending pairing/routing test (Guide step 6); BLE+A2DP coexistence must be measured |
 | ESP32 modular firmware | Written (`embedded/esp32/`); first flash/BLE test pending (Guide step 7). Legacy OLED sketch preserved + Wokwi-linked |
-| Analog sensors | Specs/calibration **TBD by owner** — firmware/config are structured for it; simulator values are labelled simulated meanwhile |
+| Analog inputs (fuel, battery) | Arduino Uno on the Pi's USB (`embedded/arduino-uno`), read by `deploy/pi/cluster_inputs.py`. Tested with simulated signals; first test with the real board and knobs pending |
 | Android app | Mock-BLE flows written/typed; real BLE needs an Expo dev build + physical phone (Guide step 8) |
 | Groq assistant | Backend endpoint + local intents implemented; needs your API key in `.env.local`/Vercel env to answer general questions |
 

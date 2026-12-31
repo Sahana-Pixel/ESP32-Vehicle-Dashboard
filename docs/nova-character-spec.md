@@ -1,4 +1,6 @@
-# Nova — 3D companion character specification
+> **Superseded:** NAVIX is now a small purple 2D pixel character with a gold direction arrow above it (`sprite.ts`, drawn by `apps/dashboard/src/components/Art.tsx` and `apps/mobile/src/nova.tsx`). The 3D version below was removed.
+
+# NAVIX — 3D companion character specification
 
 Target character for the automotive infotainment cluster: a friendly,
 sophisticated robotic assistant (concept-car / industrial-design language,

@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" width="1600" height="1000" font-family="Segoe UI, Arial, sans-serif" role="img" aria-label="Components and connections of the smart cluster">
+<rect width="1600" height="1000" fill="#F2F5F1"/>
+<text x="40" y="60" font-size="32" font-weight="700" fill="#16201C" text-anchor="start">Smart cluster: components and connections</text>
+<path d="M960 200V330" fill="none" stroke="#C8372D" stroke-width="4" stroke-linejoin="round"/>
+<path d="M1435 200V330" fill="none" stroke="#C8372D" stroke-width="4" stroke-linejoin="round"/>
+<text x="976" y="270" font-size="17" font-weight="700" fill="#C8372D" text-anchor="start">USB-C, 5V 3A</text>
+<text x="1451" y="270" font-size="17" font-weight="700" fill="#C8372D" text-anchor="start">Micro-USB</text>
+<path d="M650 155H740V380H830" fill="none" stroke="#1F6FB2" stroke-width="4" stroke-linejoin="round" stroke-dasharray="10 8"/>
+<text x="724" y="250" font-size="17" font-weight="700" fill="#1F6FB2" text-anchor="end">Wi-Fi</text>
+<text x="724" y="273" font-size="15" font-weight="400" fill="#55625C" text-anchor="end">NAVIX’s questions and answers</text>
+<rect x="430" y="110" width="220" height="90" rx="16" fill="#fff" stroke="#C9D2CC" stroke-width="2"/>
+<text x="540" y="147" font-size="21" font-weight="700" fill="#16201C" text-anchor="middle">Home Wi-Fi</text>
+<text x="540" y="174" font-size="16" font-weight="400" fill="#55625C" text-anchor="middle">Internet, Groq AI</text>
+<rect x="830" y="110" width="260" height="90" rx="16" fill="#fff" stroke="#C9D2CC" stroke-width="2"/>
+<text x="960" y="147" font-size="21" font-weight="700" fill="#16201C" text-anchor="middle">Charger for the Pi</text>
+<text x="960" y="174" font-size="16" font-weight="400" fill="#55625C" text-anchor="middle">5V 3A</text>
+<rect x="1310" y="110" width="250" height="90" rx="16" fill="#fff" stroke="#C9D2CC" stroke-width="2"/>
+<text x="1435" y="147" font-size="21" font-weight="700" fill="#16201C" text-anchor="middle">Charger for the display</text>
+<text x="1435" y="174" font-size="16" font-weight="400" fill="#55625C" text-anchor="middle">Its own 5V supply</text>
+<path d="M250 355H430" fill="none" stroke="#16201C" stroke-width="4" stroke-linejoin="round"/>
+<text x="340" y="348" font-size="15" font-weight="700" fill="#16201C" text-anchor="middle">GND</text>
+<path d="M250 389H430" fill="none" stroke="#B86A00" stroke-width="4" stroke-linejoin="round"/>
+<text x="340" y="382" font-size="15" font-weight="700" fill="#B86A00" text-anchor="middle">A0</text>
+<path d="M250 423H430" fill="none" stroke="#C8372D" stroke-width="4" stroke-linejoin="round"/>
+<text x="340" y="416" font-size="15" font-weight="700" fill="#C8372D" text-anchor="middle">5V</text>
+<path d="M250 565H430" fill="none" stroke="#16201C" stroke-width="4" stroke-linejoin="round"/>
+<text x="340" y="558" font-size="15" font-weight="700" fill="#16201C" text-anchor="middle">GND</text>
+<path d="M250 599H430" fill="none" stroke="#B86A00" stroke-width="4" stroke-linejoin="round"/>
+<text x="340" y="592" font-size="15" font-weight="700" fill="#B86A00" text-anchor="middle">A1</text>
+<path d="M250 633H430" fill="none" stroke="#C8372D" stroke-width="4" stroke-linejoin="round"/>
+<text x="340" y="626" font-size="15" font-weight="700" fill="#C8372D" text-anchor="middle">IOREF (5V)</text>
+<rect x="40" y="330" width="210" height="120" rx="16" fill="#fff" stroke="#C9D2CC" stroke-width="2"/>
+<text x="145" y="370" font-size="21" font-weight="700" fill="#16201C" text-anchor="middle">Fuel knob</text>
+<text x="145" y="397" font-size="16" font-weight="400" fill="#55625C" text-anchor="middle">B10K</text>
+<text x="145" y="420" font-size="16" font-weight="400" fill="#55625C" text-anchor="middle">middle leg to A0</text>
+<rect x="40" y="540" width="210" height="120" rx="16" fill="#fff" stroke="#C9D2CC" stroke-width="2"/>
+<text x="145" y="580" font-size="21" font-weight="700" fill="#16201C" text-anchor="middle">Battery knob</text>
+<text x="145" y="607" font-size="16" font-weight="400" fill="#55625C" text-anchor="middle">B10K</text>
+<text x="145" y="630" font-size="16" font-weight="400" fill="#55625C" text-anchor="middle">middle leg to A1</text>
+<path d="M650 500H830" fill="none" stroke="#0B6147" stroke-width="4" stroke-linejoin="round"/>
+<text x="740" y="488" font-size="17" font-weight="700" fill="#0B6147" text-anchor="middle">USB cable</text>
+<text x="740" y="524" font-size="15" font-weight="400" fill="#55625C" text-anchor="middle">Readings, 5V power</text>
+<rect x="430" y="330" width="220" height="330" rx="16" fill="#fff" stroke="#C9D2CC" stroke-width="2"/>
+<text x="540" y="475" font-size="21" font-weight="700" fill="#16201C" text-anchor="middle">Arduino Uno</text>
+<text x="540" y="502" font-size="16" font-weight="400" fill="#55625C" text-anchor="middle">Reads both knobs</text>
+<text x="540" y="525" font-size="16" font-weight="400" fill="#55625C" text-anchor="middle">5 times a second</text>
+<path d="M1090 400H1310" fill="none" stroke="#0B6147" stroke-width="4" stroke-linejoin="round"/>
+<text x="1200" y="388" font-size="17" font-weight="700" fill="#0B6147" text-anchor="middle">HDMI cable</text>
+<text x="1200" y="424" font-size="15" font-weight="400" fill="#55625C" text-anchor="middle">Picture</text>
+<path d="M1090 510H1310" fill="none" stroke="#0B6147" stroke-width="4" stroke-linejoin="round"/>
+<text x="1200" y="498" font-size="17" font-weight="700" fill="#0B6147" text-anchor="middle">7 jumper wires (SPI)</text>
+<text x="1200" y="534" font-size="15" font-weight="400" fill="#55625C" text-anchor="middle">Touch</text>
+<path d="M1090 620H1200V895H1310" fill="none" stroke="#0B6147" stroke-width="4" stroke-linejoin="round"/>
+<text x="1214" y="745" font-size="17" font-weight="700" fill="#0B6147" text-anchor="start">3.5 mm audio cable</text>
+<text x="1214" y="768" font-size="15" font-weight="400" fill="#55625C" text-anchor="start">Sound</text>
+<path d="M890 660V830" fill="none" stroke="#5B4BC4" stroke-width="4" stroke-linejoin="round" stroke-dasharray="10 8"/>
+<path d="M1010 660V830" fill="none" stroke="#1F6FB2" stroke-width="4" stroke-linejoin="round" stroke-dasharray="10 8"/>
+<text x="874" y="712" font-size="17" font-weight="700" fill="#5B4BC4" text-anchor="end">Bluetooth Low Energy (GATT)</text>
+<text x="874" y="736" font-size="15" font-weight="400" fill="#55625C" text-anchor="end">Phone to Pi: directions, songs, calls</text>
+<text x="874" y="758" font-size="15" font-weight="400" fill="#55625C" text-anchor="end">Pi to phone: fuel, range, battery</text>
+<text x="1026" y="745" font-size="17" font-weight="700" fill="#1F6FB2" text-anchor="start">Classic Bluetooth</text>
+<text x="1026" y="768" font-size="15" font-weight="400" fill="#55625C" text-anchor="start">Music and voice</text>
+<rect x="830" y="330" width="260" height="330" rx="16" fill="#0B6147" stroke="#0B6147" stroke-width="2"/>
+<text x="960" y="475" font-size="21" font-weight="700" fill="#fff" text-anchor="middle">Raspberry Pi 4</text>
+<text x="960" y="502" font-size="16" font-weight="400" fill="#DCEBE4" text-anchor="middle">Runs the dashboard,</text>
+<text x="960" y="525" font-size="16" font-weight="400" fill="#DCEBE4" text-anchor="middle">NAVIX and Bluetooth</text>
+<rect x="1310" y="330" width="250" height="330" rx="16" fill="#fff" stroke="#C9D2CC" stroke-width="2"/>
+<text x="1435" y="475" font-size="21" font-weight="700" fill="#16201C" text-anchor="middle">5-inch display</text>
+<text x="1435" y="502" font-size="16" font-weight="400" fill="#55625C" text-anchor="middle">800 × 480</text>
+<text x="1435" y="525" font-size="16" font-weight="400" fill="#55625C" text-anchor="middle">Touch (XPT2046)</text>
+<rect x="830" y="830" width="260" height="130" rx="16" fill="#fff" stroke="#C9D2CC" stroke-width="2"/>
+<text x="960" y="875" font-size="21" font-weight="700" fill="#16201C" text-anchor="middle">Android phone</text>
+<text x="960" y="902" font-size="16" font-weight="400" fill="#55625C" text-anchor="middle">Our app, Google Maps,</text>
+<text x="960" y="925" font-size="16" font-weight="400" fill="#55625C" text-anchor="middle">music, microphone</text>
+<rect x="1310" y="830" width="250" height="130" rx="16" fill="#fff" stroke="#C9D2CC" stroke-width="2"/>
+<text x="1435" y="887" font-size="21" font-weight="700" fill="#16201C" text-anchor="middle">Headphones</text>
+<text x="1435" y="914" font-size="16" font-weight="400" fill="#55625C" text-anchor="middle">or a powered speaker</text>
+<text x="40" y="800" font-size="18" font-weight="700" fill="#16201C" text-anchor="start">Touch wires: same pin number on both sides</text>
+<rect x="40" y="818" width="80" height="58" rx="10" fill="#fff" stroke="#C9D2CC" stroke-width="2"/><text x="80" y="844" font-size="19" font-weight="700" fill="#16201C" text-anchor="middle">1</text>
+<text x="80" y="865" font-size="14" font-weight="400" fill="#55625C" text-anchor="middle">3V3</text>
+<rect x="128" y="818" width="80" height="58" rx="10" fill="#fff" stroke="#C9D2CC" stroke-width="2"/><text x="168" y="844" font-size="19" font-weight="700" fill="#16201C" text-anchor="middle">6</text>
+<text x="168" y="865" font-size="14" font-weight="400" fill="#55625C" text-anchor="middle">GND</text>
+<rect x="216" y="818" width="80" height="58" rx="10" fill="#fff" stroke="#C9D2CC" stroke-width="2"/><text x="256" y="844" font-size="19" font-weight="700" fill="#16201C" text-anchor="middle">19</text>
+<text x="256" y="865" font-size="14" font-weight="400" fill="#55625C" text-anchor="middle">MOSI</text>
+<rect x="304" y="818" width="80" height="58" rx="10" fill="#fff" stroke="#C9D2CC" stroke-width="2"/><text x="344" y="844" font-size="19" font-weight="700" fill="#16201C" text-anchor="middle">21</text>
+<text x="344" y="865" font-size="14" font-weight="400" fill="#55625C" text-anchor="middle">MISO</text>
+<rect x="392" y="818" width="80" height="58" rx="10" fill="#fff" stroke="#C9D2CC" stroke-width="2"/><text x="432" y="844" font-size="19" font-weight="700" fill="#16201C" text-anchor="middle">22</text>
+<text x="432" y="865" font-size="14" font-weight="400" fill="#55625C" text-anchor="middle">P6</text>
+<rect x="480" y="818" width="80" height="58" rx="10" fill="#fff" stroke="#C9D2CC" stroke-width="2"/><text x="520" y="844" font-size="19" font-weight="700" fill="#16201C" text-anchor="middle">23</text>
+<text x="520" y="865" font-size="14" font-weight="400" fill="#55625C" text-anchor="middle">SCK</text>
+<rect x="568" y="818" width="80" height="58" rx="10" fill="#fff" stroke="#C9D2CC" stroke-width="2"/><text x="608" y="844" font-size="19" font-weight="700" fill="#16201C" text-anchor="middle">26</text>
+<text x="608" y="865" font-size="14" font-weight="400" fill="#55625C" text-anchor="middle">CE1</text>
+<path d="M40 915h34" stroke="#C8372D" stroke-width="4"/><text x="84" y="920" font-size="16" font-weight="400" fill="#16201C" text-anchor="start">Power</text>
+<path d="M151 915h34" stroke="#0B6147" stroke-width="4"/><text x="195" y="920" font-size="16" font-weight="400" fill="#16201C" text-anchor="start">Data or sound cable</text>
+<path d="M376.79999999999995 915h34" stroke="#B86A00" stroke-width="4"/><text x="420.79999999999995" y="920" font-size="16" font-weight="400" fill="#16201C" text-anchor="start">Knob signal</text>
+<path d="M537 915h34" stroke="#16201C" stroke-width="4"/><text x="581" y="920" font-size="16" font-weight="400" fill="#16201C" text-anchor="start">Ground</text>
+<path d="M40 950h34" stroke="#5B4BC4" stroke-width="4" stroke-dasharray="10 8"/><text x="84" y="955" font-size="16" font-weight="400" fill="#16201C" text-anchor="start">Dashed lines are wireless</text>
+</svg>

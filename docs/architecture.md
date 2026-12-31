@@ -38,7 +38,7 @@ flowchart TB
         BLE["ble-protocol<br/>UUIDs · encode/decode · MockBleTransport"]
         VC["vehicle-core<br/>VehicleSimulator engine"]
         NAV["navigation<br/>NavigationSimulator"]
-        AI["ai-assistant<br/>Nova intents + prompt builder"]
+        AI["ai-assistant<br/>NAVIX intents + prompt builder"]
     end
     subgraph APPS["apps/"]
         DASH["dashboard (Vite/React)<br/>800x480 kiosk UI"]
@@ -71,7 +71,7 @@ serverless memory is ephemeral, so the backend is a relay/AI proxy there
 
 ## Data-mode honesty rules
 
-- Every value carries `dataSource`; UI badges and Nova's wording use it.
+- Every value carries `dataSource`; UI badges and NAVIX's wording use it.
 - Unavailable ≠ 0: nulls render as "—/Unavailable" and the assistant says so.
 - Local deterministic intents answer vehicle/media questions; Groq is only
   for general questions and receives a facts-only prompt (`buildGroqMessages`).

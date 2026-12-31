@@ -21,7 +21,7 @@ actually observed** — update this file (and the docs-site FAQ) as runs happen.
 ## Simulation-driven scenario tests (browser)
 
 1. **Driving loop:** cruise 42 km/h → fuel/battery drain slowly, odometer advances, route distance counts down, arrival at final leg.
-2. **Warnings:** low-fuel (≤20%) and low-battery scenarios raise chips + Vehicle-screen entries; Nova explains them.
+2. **Warnings:** low-fuel (≤20%) and low-battery scenarios raise chips + Vehicle-screen entries; NAVIX explains them.
 3. **Faults:** sensor failure nulls fuel/battery everywhere (cluster, diagnostics, assistant); BLE disconnect flips pill + warning; clearing faults restores.
 4. **Overspeed:** target 140 ⇒ `overspeed` warning.
 5. **Navigation advance/reset** from simulator panel moves instructions deterministically.
