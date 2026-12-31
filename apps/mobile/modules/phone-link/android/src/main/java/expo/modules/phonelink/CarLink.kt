@@ -158,6 +158,18 @@ class CarLink(
     busy = false
   }
 
+  /**
+   * A paired phone remembers the display's services and never asks again, even after they changed.
+   * Android has no public way to clear that, so if this one is missing the old list is used.
+   */
+  private fun forgetServices(g: BluetoothGatt) {
+    try {
+      g.javaClass.getMethod("refresh").invoke(g)
+    } catch (e: ReflectiveOperationException) {
+      // Not on this phone.
+    }
+  }
+
   private fun unlock() = step { write(CODE, code.toByteArray(Charsets.UTF_8)) }
 
   private val callback = object : BluetoothGattCallback() {
@@ -170,7 +182,12 @@ class CarLink(
       else if (state == BluetoothProfile.STATE_DISCONNECTED || status != BluetoothGatt.GATT_SUCCESS) drop()
     }
 
-    override fun onMtuChanged(g: BluetoothGatt, mtu: Int, status: Int) = on(g) { step { g.discoverServices() } }
+    override fun onMtuChanged(g: BluetoothGatt, mtu: Int, status: Int) = on(g) {
+      step {
+        forgetServices(g)
+        handler.postDelayed({ if (g === gatt && !g.discoverServices()) drop() }, 600)
+      }
+    }
 
     override fun onServicesDiscovered(g: BluetoothGatt, status: Int) = on(g) {
       if (find(ACTION) == null) drop() else unlock()

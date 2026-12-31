@@ -119,7 +119,8 @@ export function useCar(target: Target | null, code: string) {
     setStatus("connecting");
 
     const session = async () => {
-      const d = await m.connectToDevice(id, { timeout: 10000, requestMTU: 512 });
+      // A paired phone remembers the display's services and never asks again, even after they changed.
+      const d = await m.connectToDevice(id, { timeout: 10000, requestMTU: 512, refreshGatt: "OnConnected" });
       if (!live) return true;
       await d.discoverAllServicesAndCharacteristics();
       device.current = d;
