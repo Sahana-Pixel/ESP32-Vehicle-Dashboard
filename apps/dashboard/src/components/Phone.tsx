@@ -4,6 +4,8 @@ import Icon from "./Icons";
 /** What the phone's own apps are doing, as the launcher (deploy/pi) hands it over. */
 export interface PhoneApps {
   nav: { title: string; text: string; sub: string } | null;
+  /** Where the phone is, only while Google Maps gives directions. Phone app 0.6.0 and newer. */
+  where?: { lat: number; lng: number } | null;
   /** Google Maps' own arrow: 48 x 48, one bit per dot. */
   icon: string;
   media: { app: string; title: string; artist: string; playing: boolean; at: number; volume: number | null; pos: number | null; dur: number | null } | null;

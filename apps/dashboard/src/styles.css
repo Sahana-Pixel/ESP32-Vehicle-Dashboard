@@ -97,7 +97,8 @@ h2 { font-size: 18px; font-weight: 700; }
 /* NAVIX */
 .nova { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 36px; }
 .talk { display: flex; align-items: center; justify-content: center; gap: 10px; width: 196px; height: 64px; background: var(--field-ink); color: var(--field); font-size: 22px; font-weight: 700; }
-.talk.live { background: var(--mark); color: var(--deep); }
+.talk.wide { flex: none; width: 100%; height: 56px; background: var(--ink); color: var(--bg); }
+.talk.live, .talk.wide.live { background: var(--mark); color: var(--deep); }
 .on-assistant .side { gap: 12px; }
 .chat { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
 .chat p { font-size: 20px; }
@@ -170,6 +171,14 @@ button, .file { touch-action: manipulation; }
 .slider input::-webkit-slider-runnable-track { border-radius: 5px; }
 .code { font-size: 34px; letter-spacing: 3px; }
 .settings .facts div { padding: 10px 0 8px; }
+.trip-from { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.trip-from p { flex: 1; min-width: 0; }
+.trip-from strong, .trip-from span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.2; }
+.trip-from strong { font-size: 24px; }
+.trip-from span { color: var(--muted); font-size: 16px; font-weight: 600; }
+.trip-from button { flex: none; height: 56px; padding: 2px 14px 0; border-radius: 16px; background: var(--panel); font-weight: 600; }
+.trip-from .mic { width: 56px; padding: 0; display: grid; place-items: center; background: var(--ink); color: var(--bg); }
+.trip-from .mic.live { background: var(--mark); color: var(--deep); }
 
 /* Press: quick squash, springy release. */
 .kiosk button:not(.turn), .file { transition: transform var(--release) var(--spring); }

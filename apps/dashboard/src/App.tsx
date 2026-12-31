@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { NavigationSimulator, readMapsNotification } from "@cluster/navigation";
-import { ASSISTANT_NAME, assistantTools, buildGroqMessages, handleLocalIntent, readAction, SCREENS, namedPerson, wantsAction, type AssistantAction, type AssistantResponse } from "@cluster/ai-assistant";
+import { NavigationSimulator, placeIn, readMapsNotification } from "@cluster/navigation";
+import { ASSISTANT_NAME, assistantTools, buildGroqMessages, handleLocalIntent, readAction, SCREENS, namedPerson, wantsAction, yesOrNo, type AssistantAction, type AssistantResponse } from "@cluster/ai-assistant";
 import { Cover, NovaFace, PlacePin, TurnSign, type FaceMood } from "./components/Art";
 import { Glide, Segmented, Switch } from "./components/Controls";
 import { Gauges } from "./components/Gauges";
@@ -119,6 +119,9 @@ const DEFAULT_CUSTOM: CustomColors = { bg: "#1a1a1c", panel: "#2a2a2d", ink: "#f
 const readJson = <T,>(key: string, fallback: T): T => {
   try { const v = localStorage.getItem(key); return v ? (JSON.parse(v) as T) : fallback; } catch { return fallback; }
 };
+
+/** A message read out to the driver, not sent yet. "to" is missing when the person hasn't written lately. */
+interface PendingMessage { to: PhoneMessage | null; name: string; text: string }
 
 export default function App() {
   const navRef = useRef<NavigationSimulator | undefined>(undefined);
@@ -245,6 +248,30 @@ export default function App() {
   const linkNow = useRef(link);
   linkNow.current = link;
   const apps = demo ? null : link.apps ?? null;
+  // The display has no GPS. The route starts where the phone is, or else from a place the driver gives, kept for next time.
+  const [mapFrom, setMapFrom] = useState(() => localStorage.getItem("clusterMapFrom") ?? "");
+  const [fromDraft, setFromDraft] = useState(mapFrom);
+  const [editFrom, setEditFrom] = useState(false);
+  // True when the driver chose a start for this trip, which then wins over the phone's own place.
+  const [fromPicked, setFromPicked] = useState(false);
+  const here = apps?.where ?? null;
+  const [drawnFrom, setDrawnFrom] = useState<{ lat: number; lng: number; at: number } | null>(null);
+  // Drawing the map again takes a moment, so it waits for a real move.
+  useEffect(() => {
+    if (!here) { setDrawnFrom(null); return; }
+    setDrawnFrom((old) => {
+      if (!old) return { ...here, at: Date.now() };
+      const north = (here.lat - old.lat) * 111;
+      const east = (here.lng - old.lng) * 111 * Math.cos((here.lat * Math.PI) / 180);
+      return Math.hypot(north, east) > 0.3 && Date.now() - old.at > 30000 ? { ...here, at: Date.now() } : old;
+    });
+  }, [here?.lat, here?.lng]);
+  const live = drawnFrom && !fromPicked ? `${drawnFrom.lat},${drawnFrom.lng}` : "";
+  const mapStart = live || mapFrom;
+  useEffect(() => { localStorage.setItem("clusterMapFrom", mapFrom); }, [mapFrom]);
+  const routeMap = mapStart
+    ? `https://maps.google.com/maps?saddr=${encodeURIComponent(mapStart)}&daddr=${encodeURIComponent(mapDest)}&output=embed`
+    : `https://maps.google.com/maps?q=${encodeURIComponent(mapDest)}&output=embed`;
   // Turns come from Google Maps on the phone. Without it only the destination is known.
   const guide = useMemo(() => (apps?.nav ? readMapsNotification(apps.nav) : null), [apps?.nav?.title, apps?.nav?.text, apps?.nav?.sub]);
   const navigation: NavigationState = demo ? navRef.current!.snapshot() : guide ? {
@@ -277,6 +304,7 @@ export default function App() {
   const [splash, setSplash] = useState(() => sessionStorage.getItem("clusterSplash") !== "1");
   useEffect(() => { sessionStorage.setItem("clusterSplash", "1"); }, []);
   const [netOn, setNetOn] = useState(() => navigator.onLine);
+  const showRoute = Boolean(mapDest && mapStart && !editFrom && netOn);
   useEffect(() => {
     const sync = () => setNetOn(navigator.onLine);
     window.addEventListener("online", sync);
@@ -319,7 +347,10 @@ export default function App() {
   const distance = navigation.distanceToNextManeuver;
   const arrived = navigation.status === "arrived";
 
-  const [pendingReply, setPendingReply] = useState<{ to: PhoneMessage; text: string } | null>(null);
+  const [pendingReply, setPendingReply] = useState<PendingMessage | null>(null);
+  // What is waiting right now, so an answer that comes late can't send something else.
+  const pendingNow = useRef(pendingReply);
+  pendingNow.current = pendingReply;
 
   // Asks the phone to do something and waits until it says whether that worked.
   const waiting = useRef(new Map<number, (r: PhoneResult) => void>());
@@ -387,7 +418,37 @@ export default function App() {
     }
     return { ok: true, text: `Sound is on ${name}.` };
   };
-  const reply = (to: PhoneMessage, text: string) => { setSeen(to.at); setPendingReply(null); void tell({ do: "reply", to: to.id, text }, `Sent to ${to.from}`); };
+  /** Sends the message that was read out, and only after a yes. */
+  const sendPending = async (m: PendingMessage) => {
+    if (pendingNow.current !== m) return { ok: false, text: "That message is no longer waiting." };
+    pendingNow.current = null;
+    setPendingReply(null);
+    if (m.to) setSeen(m.to.at);
+    // Nobody by that name has written, so WhatsApp opens with the words filled in.
+    const { ok, why } = await askPhone(m.to ? { do: "reply", to: m.to.id, text: m.text } : { do: "chat", name: m.name, text: m.text });
+    if (!ok) return { ok, text: `I couldn't send it to ${m.name}. ${why}`.trim() };
+    return { ok, text: m.to ? `Sent to ${m.name}.` : `It's ready in ${m.name}'s WhatsApp chat. Tap send on your phone.` };
+  };
+  const askToSend = (m: PendingMessage) => {
+    pendingNow.current = m;
+    setPendingReply(m);
+    setScreen("assistant");
+    return `To ${m.name}: "${m.text}". Shall I send it?`;
+  };
+  const answerPending = async (m: PendingMessage, send: boolean) => {
+    if (!send) setPendingReply(null);
+    const done = send ? await sendPending(m) : { ok: true, text: "Okay, I didn't send it." };
+    setMessages((list) => [...list, { role: "assistant", text: done.text, source: "local", at: Date.now() }]);
+    return done.text;
+  };
+  const readOut = (text: string) => askPhone({ do: "say", text: text.replace(/NAVIX/g, "Navix") });
+  /** A tapped quick reply is read out too, and waits for Send. */
+  const offerReply = (to: PhoneMessage, text: string) => {
+    setSeen(to.at);
+    const question = askToSend({ to, name: to.from, text });
+    setMessages((list) => [...list, { role: "assistant", text: question, source: "local", isPrivate: true, at: Date.now() }]);
+    void readOut(question);
+  };
   // Said once each time a level drops to low, not all the while it stays there.
   const fuelLow = (link.inputs?.fuel ?? 100) <= FUEL_LOW;
   const batteryLow = (link.inputs?.battery ?? 99) < BATTERY_LOW;
@@ -418,7 +479,18 @@ export default function App() {
       case "navigate":
         setMapDest(a.place);
         setMapDraft(a.place);
+        if (a.from) { setMapFrom(a.from); setFromDraft(a.from); }
+        setFromPicked(Boolean(a.from));
+        setEditFrom(false);
+        setScreen("navigation");
         return onPhone({ do: "navigate", place: a.place }, `Google Maps is starting directions to ${a.place} on your phone.`, `${a.place} is on the Route screen, but Google Maps didn't start.`);
+      case "set_start":
+        setMapFrom(a.place);
+        setFromPicked(true);
+        setFromDraft(a.place);
+        setEditFrom(false);
+        setScreen("navigation");
+        return { ok: true, text: `The route map now starts from ${a.place}.` };
       case "clear_destination":
         setMapDest("");
         setMapDraft("");
@@ -449,10 +521,8 @@ export default function App() {
         const who = a.contact.toLowerCase();
         const to = [...(apps?.messages ?? [])].reverse().find((m) => m.reply && m.from.toLowerCase().includes(who));
         if (!to && !a.contact) return { ok: false, text: link.phone ? "There's no message to reply to. Who is it for?" : "Your phone isn't connected, so I can't send that." };
-        // Nobody by that name has written, so WhatsApp opens with the words filled in.
-        if (!to) return onPhone({ do: "chat", name: a.contact, text: a.text }, `Your message to ${a.contact} is ready in WhatsApp. Tap send on your phone.`, `I couldn't write to ${a.contact}.`);
-        setPendingReply({ to, text: a.text });
-        return { ok: true, text: "Your reply is ready. Tap Send if it's right." };
+        if (!link.phone) return { ok: false, text: "Your phone isn't connected, so I can't send that." };
+        return { ok: true, isPrivate: true, text: askToSend({ to: to ?? null, name: to?.from ?? a.contact, text: a.text }) };
       }
       case "open_screen": setScreen(SCREENS[a.screen]); return { ok: true, text: `Opened ${a.screen}.` };
       case "set_theme": setThemeId(allThemes.find((t) => t.name === a.theme)!.id); return { ok: true, text: `Changed to ${a.theme}.` };
@@ -492,11 +562,30 @@ export default function App() {
     });
   };
 
+  /** Listens for yes or no once the phone has had time to finish reading. Anything unclear sends nothing. */
+  const hearAnswer = async (m: PendingMessage, question: string) => {
+    await new Promise((done) => window.setTimeout(done, 1200 + question.length * 80));
+    if (pendingNow.current !== m) return;
+    setMood("listening");
+    const heard = await askPhone({ do: "listen" }, 30000);
+    setMood("idle");
+    if (pendingNow.current !== m) return;
+    if (heard.ok && heard.text) void sendNow.current(heard.text, true);
+    else setPhoneNote("Not sent yet. Tap Send if it's right.");
+  };
+
   const sendAssistant = async (rawText: string, spoken = false) => {
     const text = rawText.trim();
     if (!text) return;
     setMessages((m) => [...m, { role: "user", text, at: Date.now() }]);
     setDraft("");
+    const waitingMessage = pendingNow.current;
+    const verdict = waitingMessage && yesOrNo(text);
+    if (waitingMessage && verdict) {
+      const said = await answerPending(waitingMessage, verdict === "yes");
+      if (spoken && aloud) void readOut(said);
+      return;
+    }
     setMood("thinking");
     // A connected phone can start its music even when no song is showing yet.
     const ctx = { navigation, inputs: link.inputs, infotainment: { ...info, trackTitle: info.trackTitle || (link.phone ? "music" : "") } };
@@ -517,8 +606,17 @@ export default function App() {
         });
         const reply = (await res.json()) as { text?: string; error?: string; calls?: { name: string; args: unknown }[] };
         if (reply.calls?.length) {
+          let asking = false;
+          let start = "";
           for (const call of reply.calls) {
             const action = readAction(call.name, call.args, themeNames);
+            if (action?.name === "set_start") start = action.place;
+            // A start and a destination can come as two steps of one trip.
+            else if (action?.name === "navigate") action.from ||= start;
+            if (action?.name === "send_message") {
+              if (asking) { answers.push({ ok: false, text: "I'll do one message at a time. Ask me for the next one after this." }); continue; }
+              asking = true;
+            }
             if (action?.name === "send_message" && !action.contact) action.contact = namedPerson(text);
             answers.push(action ? await runAction(action) : { ok: false, text: "I can't do that from here." });
           }
@@ -560,7 +658,12 @@ export default function App() {
       if (!answers[0].ok) r.mood = "warning";
     } else applyInfoAction(r.action);
     if (answers.length === 0) answers.push({ ok: true, text: r.text });
-    if (spoken && aloud) void askPhone({ do: "say", text: answers.map((x) => x.text).join(" ").replace(/NAVIX/g, "Navix") });
+    const waits = pendingNow.current;
+    const aloudText = answers.map((x) => x.text).join(" ");
+    // A message is always read out before it can be sent. After talking, the answer can be spoken too.
+    const isNewMessage = waits !== null && waits !== waitingMessage;
+    if (isNewMessage) void readOut(aloudText).then((r) => { if (spoken && r.ok) void hearAnswer(waits, aloudText); });
+    else if (spoken && aloud) void readOut(aloudText);
     setMood(r.mood === "warning" ? "warning" : "speaking");
     setMessages((m) => [...m, ...answers.map((x) => ({ role: "assistant" as const, text: x.text, source: r.source, isPrivate: x.isPrivate, at: Date.now() }))]);
     window.setTimeout(() => setMood((cur) => (cur === "thinking" ? "idle" : cur === "speaking" || cur === "warning" ? "idle" : cur)), 2600);
@@ -612,6 +715,22 @@ export default function App() {
     rec.onerror = () => cannotListen("I couldn't hear that. You can type your question instead.");
     rec.onend = () => setMood((cur) => (cur === "listening" ? "idle" : cur));
     try { rec.start(); } catch { setMood("idle"); }
+  };
+
+  /** The Route screen's microphone. It takes a place said on its own, or a sentence such as "map me to Goa". */
+  const sayPlace = async () => {
+    if (mood === "listening") { void askPhone({ do: "hush" }); return; }
+    if (mood === "thinking") return;
+    setMood("listening");
+    const heard = await askPhone({ do: "listen" }, 30000);
+    setMood("idle");
+    const said = heard.ok ? (heard.text ?? "").trim() : "";
+    const place = placeIn(said);
+    if (!place) { if (heard.why) setPhoneNote(heard.why); return; }
+    // More than a place, such as "Goa from Nitte" or "start from Udupi", is NAVIX's to work out.
+    if (hasAssistant && (wantsAction(said) || /\b(from|start|clear|cancel|stop)\b/i.test(said))) { void sendNow.current(said, true); return; }
+    const went = await runAction({ name: "navigate", place });
+    if (!went.ok) setPhoneNote(went.text);
   };
 
   const cycleTrack = (dir: 1 | -1) => {
@@ -785,26 +904,49 @@ export default function App() {
                 <span>{guide ? guide.instruction : mapDest || "Choose where you want to go"}</span>
               </section>
               <section className="side">
-                <form className="line-form" onSubmit={(e) => { e.preventDefault(); setMapDest(mapDraft.trim()); }}>
-                  <input value={mapDraft} onChange={(e) => setMapDraft(e.target.value)} placeholder="Where to?" aria-label="Destination" data-enter="Find" />
-                  <button type="submit">Find</button>
-                </form>
-                {guide && <p className="summary">{guide.summary || "Directions from Google Maps"}</p>}
+                {showRoute ? (
+                  <div className="trip-from">
+                    {isKiosk && link.phone && (
+                      <button className={`mic ${mood === "listening" ? "live" : ""}`} onClick={() => void sayPlace()} aria-label="Say another place">
+                        <Icon name="mic" size={26} stroke={2.2} />
+                      </button>
+                    )}
+                    <p>
+                      <strong>{mood === "listening" ? "Say a place" : mapDest}</strong>
+                      <span>{guide?.summary || (live ? "From where you are" : `From ${mapFrom}`)}</span>
+                    </p>
+                    {drawnFrom && fromPicked
+                      ? <button onClick={() => setFromPicked(false)}>From here</button>
+                      : <button onClick={() => { setFromDraft(mapFrom); setEditFrom(true); }}>Change start</button>}
+                  </div>
+                ) : isKiosk ? link.phone && (
+                  <button className={`talk wide ${mood === "listening" ? "live" : ""}`} onClick={() => void sayPlace()}>
+                    <Icon name="mic" size={24} stroke={2.2} />
+                    {mood === "listening" ? "Listening" : guide || mapDest ? "Say another place" : "Say a place"}
+                  </button>
+                ) : (
+                  <form className="line-form" onSubmit={(e) => { e.preventDefault(); setMapDest(mapDraft.trim()); }}>
+                    <input value={mapDraft} onChange={(e) => setMapDraft(e.target.value)} placeholder="Where to?" aria-label="Destination" data-enter="Find" />
+                    <button type="submit">Find</button>
+                  </form>
+                )}
+                {guide && !showRoute && <p className="summary">{guide.summary || "Directions from Google Maps"}</p>}
                 {!mapDest || !netOn ? (
                   <div className="empty">
                     <NovaFace mood="sleepy" size={150} />
-                    <p>{mapDest ? "The map needs internet." : guide ? "Following Google Maps on your phone." : "Type a place, or send one from the phone app."}</p>
+                    <p>{mapDest ? "The map needs internet." : guide ? "Following Google Maps on your phone. Say the place to see the route here." : link.phone ? "Say a place here, or start a route in Google Maps on your phone." : "Connect your phone to get directions."}</p>
                   </div>
                 ) : (
                   <div className="map">
-                    <iframe
-                      title={`Map of ${mapDest}`}
-                      src={`https://maps.google.com/maps?q=${encodeURIComponent(mapDest)}&z=14&output=embed`}
-                      loading="lazy"
-                      referrerPolicy="no-referrer-when-downgrade"
-                    />
+                    {!showRoute && (
+                      <form className="line-form" onSubmit={(ev) => { ev.preventDefault(); setMapFrom(fromDraft.trim()); setFromPicked(Boolean(fromDraft.trim())); setEditFrom(false); }}>
+                        <input value={fromDraft} onChange={(ev) => setFromDraft(ev.target.value)} placeholder="Starting from?" aria-label="Starting place" data-enter="Show" />
+                        <button type="submit">Show</button>
+                      </form>
+                    )}
+                    <iframe title={`Route to ${mapDest}`} src={routeMap} sandbox="allow-scripts allow-same-origin" referrerPolicy="no-referrer-when-downgrade" />
                     {!guide && (link.phone
-                      ? <button className="start" onClick={() => void tell({ do: "navigate", place: mapDest }, "Google Maps is starting on your phone.")}>Start in Google Maps</button>
+                      ? <button className="start" onClick={() => void tell({ do: "navigate", place: mapDest }, "Google Maps is starting on your phone.")}>Start the trip</button>
                       : <p className="hint">Connect your phone for turn-by-turn directions.</p>)}
                   </div>
                 )}
@@ -850,7 +992,7 @@ export default function App() {
                   <div className="map">
                     <iframe
                       title={`Map of ${mapDest}`}
-                      src={`https://maps.google.com/maps?q=${encodeURIComponent(mapDest)}&z=14&output=embed`}
+                      src={`https://maps.google.com/maps?q=${encodeURIComponent(mapDest)}&output=embed`}
                       loading="lazy"
                       referrerPolicy="no-referrer-when-downgrade"
                     />
@@ -935,9 +1077,9 @@ export default function App() {
               <section className="side">
                 {pendingReply && (
                   <div className="reply" role="status">
-                    <p>To {pendingReply.to.from}: “{pendingReply.text}”</p>
-                    <button className="main" onClick={() => reply(pendingReply.to, pendingReply.text)}>Send</button>
-                    <button onClick={() => setPendingReply(null)}>Cancel</button>
+                    <p>To {pendingReply.name}: “{pendingReply.text}”</p>
+                    <button className="main" onClick={() => void answerPending(pendingReply, true)}>Send</button>
+                    <button onClick={() => void answerPending(pendingReply, false)}>Cancel</button>
                   </div>
                 )}
                 <div className="chat" ref={chatRef} aria-live="polite">
@@ -1072,7 +1214,7 @@ export default function App() {
           </div>
         )}
         {apps?.call ? <CallBanner call={apps.call} onChoice={(choice) => void tell({ do: "call", to: apps.call!.id, choice })} />
-          : banner ? <MessageBanner key={banner.id + banner.at} message={banner} onReply={(text) => reply(banner, text)} onClose={() => setSeen(banner.at)} />
+          : banner ? <MessageBanner key={banner.id + banner.at} message={banner} onReply={(text) => offerReply(banner, text)} onClose={() => setSeen(banner.at)} />
           : phoneNote ? <div className="banner note" role="status"><p>{phoneNote}</p></div> : null}
         {isKiosk && <Keyboard />}
         <div className="dimmer" style={{ opacity: (100 - brightness) / 100 }} />
